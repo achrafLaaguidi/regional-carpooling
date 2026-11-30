@@ -80,7 +80,7 @@ class Payment
         $at = Time::utc($at);
         if (!in_array($this->status, [PaymentStatus::PAID, PaymentStatus::PARTIALLY_REFUNDED], true)
             || $this->booking->getCancelledAt() === null || $at < $this->booking->getCancelledAt()
-            || $at < ($this->refundedAt ?? $this->paidAt)
+            || $this->paidAt === null || $at < ($this->refundedAt ?? $this->paidAt)
             || $refundedTotalCents <= $this->refundedAmountCents || $refundedTotalCents > $this->amountCents
             || ($this->status === PaymentStatus::PARTIALLY_REFUNDED && $refundedTotalCents !== $this->amountCents)
         ) {

@@ -182,7 +182,7 @@ class Trip
     public function lockItinerary(DateTimeImmutable $at): void
     {
         $at = Time::utc($at);
-        if ($this->status !== TripStatus::PUBLISHED || $at < $this->publishedAt) {
+        if ($this->status !== TripStatus::PUBLISHED || $this->publishedAt === null || $at < $this->publishedAt) {
             throw new \DomainException('Only a published itinerary can be locked by confirmation.');
         }
         if ($this->itineraryLockedAt === null) {
@@ -197,8 +197,9 @@ class Trip
     {
         $at = Time::utc($at);
         $first = $this->stops->first();
-        if ($this->status !== TripStatus::PUBLISHED || $first === false
-            || $at < $first->getScheduledDepartureAt() || $at < $this->updatedAt
+        $departure = $first === false ? null : $first->getScheduledDepartureAt();
+        if ($this->status !== TripStatus::PUBLISHED || $departure === null
+            || $at < $departure || $at < $this->updatedAt
         ) {
             throw new \DomainException('Trip cannot start yet.');
         }
@@ -210,8 +211,9 @@ class Trip
     {
         $at = Time::utc($at);
         $last = $this->stops->last();
-        if ($this->status !== TripStatus::IN_PROGRESS || $last === false
-            || $at < $last->getScheduledArrivalAt() || $at < $this->updatedAt
+        $arrival = $last === false ? null : $last->getScheduledArrivalAt();
+        if ($this->status !== TripStatus::IN_PROGRESS || $arrival === null
+            || $at < $arrival || $at < $this->updatedAt
         ) {
             throw new \DomainException('Trip cannot complete yet.');
         }
@@ -223,9 +225,10 @@ class Trip
     {
         $at = Time::utc($at);
         $first = $this->stops->first();
+        $departure = $first === false ? null : $first->getScheduledDepartureAt();
         if (!in_array($this->status, [TripStatus::DRAFT, TripStatus::PUBLISHED], true)
             || $at < $this->updatedAt
-            || ($this->status === TripStatus::PUBLISHED && ($first === false || $at >= $first->getScheduledDepartureAt()))
+            || ($this->status === TripStatus::PUBLISHED && ($departure === null || $at >= $departure))
         ) {
             throw new \DomainException('Trip cannot be cancelled at this time.');
         }

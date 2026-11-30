@@ -81,7 +81,8 @@ class Booking
     ) {
         $createdAt = Time::utc($createdAt);
         $boardingTime = $boardingStop->getScheduledDepartureAt();
-        if ($trip->getStatus() !== TripStatus::PUBLISHED || $createdAt < $trip->getPublishedAt()
+        if ($trip->getStatus() !== TripStatus::PUBLISHED || $trip->getPublishedAt() === null
+            || $createdAt < $trip->getPublishedAt()
             || $boardingTime === null || $createdAt >= $boardingTime
             || $passenger === $trip->getDriver() || $seatCount > $trip->getSeatCapacity()
             || !preg_match('/^[A-Z0-9-]{4,32}\z/', $reference)
@@ -104,8 +105,9 @@ class Booking
     public function confirm(DateTimeImmutable $at): void
     {
         $at = Time::utc($at);
+        $boarding = $this->boardingStop->getScheduledDepartureAt();
         if ($this->status !== BookingStatus::PENDING || $at < $this->createdAt
-            || $at >= $this->boardingStop->getScheduledDepartureAt()
+            || $boarding === null || $at >= $boarding
         ) {
             throw new \DomainException('Booking cannot be confirmed at this time.');
         }
@@ -117,8 +119,9 @@ class Booking
     public function complete(DateTimeImmutable $at): void
     {
         $at = Time::utc($at);
+        $completed = $this->trip->getCompletedAt();
         if ($this->status !== BookingStatus::CONFIRMED || $this->trip->getStatus() !== TripStatus::COMPLETED
-            || $at < $this->trip->getCompletedAt() || $at < $this->confirmedAt
+            || $completed === null || $this->confirmedAt === null || $at < $completed || $at < $this->confirmedAt
         ) {
             throw new \DomainException('Only a confirmed booking of a completed trip can complete.');
         }
@@ -131,9 +134,10 @@ class Booking
     {
         $at = Time::utc($at);
         $reason = trim($reason);
+        $boarding = $this->boardingStop->getScheduledDepartureAt();
         if (!in_array($this->status, [BookingStatus::PENDING, BookingStatus::CONFIRMED], true)
             || $at < ($this->confirmedAt ?? $this->createdAt)
-            || $at >= $this->boardingStop->getScheduledDepartureAt()
+            || $boarding === null || $at >= $boarding
             || $reason === '' || mb_strlen($reason) > 255
         ) {
             throw new \DomainException('Booking cannot be cancelled with these details.');

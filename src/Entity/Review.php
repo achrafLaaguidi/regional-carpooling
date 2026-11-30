@@ -53,7 +53,7 @@ class Review
         if ($rating < 1 || $rating > 5 || ($comment !== null && mb_strlen($comment) > 1000)
             || $author === $recipient || !$validPair
             || $trip->getStatus() !== TripStatus::COMPLETED || $booking->getStatus() !== BookingStatus::COMPLETED
-            || $at < $booking->getCompletedAt()
+            || $booking->getCompletedAt() === null || $at < $booking->getCompletedAt()
         ) {
             throw new \InvalidArgumentException('Review needs two eligible participants, a valid rating and a completed journey.');
         }
