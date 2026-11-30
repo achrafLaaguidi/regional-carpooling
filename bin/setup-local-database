@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+umask 077
+if [[ -e .env.mysql.local || -e .env.test.local ]] || grep -qs '^DATABASE_URL=' .env.local; then
+    echo 'Configuration locale existante : aucun fichier changé.' >&2
+    exit 1
+fi
+app_password=$(openssl rand -hex 24)
+test_password=$(openssl rand -hex 24)
+root_password=$(openssl rand -hex 32)
+set -o noclobber
+{
+    printf 'MYSQL_DATABASE=regional_carpooling\nMYSQL_USER=regional_carpooling_app\n'
+    printf 'MYSQL_PASSWORD=%s\nMYSQL_ROOT_PASSWORD=%s\n' "$app_password" "$root_password"
+    printf 'CARPOOL_TEST_PASSWORD=%s\n' "$test_password"
+} > .env.mysql.local
+printf '\nDATABASE_URL="mysql://regional_carpooling_app:%s@127.0.0.1:3306/regional_carpooling"\n' "$app_password" >> .env.local
+printf 'TEST_DATABASE_URL="mysql://regional_carpooling_test:%s@127.0.0.1:3306/regional_carpooling_test"\n' "$test_password" > .env.test.local
+chmod 600 .env.mysql.local .env.local .env.test.local
+echo 'Configurations MySQL locales créées (sans afficher les secrets).'

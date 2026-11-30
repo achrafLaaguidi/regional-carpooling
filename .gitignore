@@ -24,6 +24,7 @@
 *.swp
 *.tmp
 .DS_Store
+/.challenge-local
 
 ###> phpunit/phpunit ###
 /phpunit.xml

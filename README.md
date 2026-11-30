@@ -58,41 +58,35 @@ injecter les variables du déploiement et imposer `APP_ENV=prod` et
 ### Base MySQL
 
 La page d'accueil et son test n'ont pas besoin d'un serveur MySQL. Pour
-utiliser Doctrine avec une connexion réelle :
-
-1. Préparer une base MySQL 8 `regional_carpooling`, encodée en `utf8mb4`, et
-   utiliser InnoDB. Créer un compte dédié limité à cette base ; ne pas utiliser
-   le compte root dans l'application.
-2. Renseigner `DATABASE_URL` dans `.env.local` : ajouter l'utilisateur et
-   le mot de passe avant l'hôte de l'URL d'exemple. Encoder pour une URL les
-   caractères spéciaux du nom et du mot de passe. `MYSQL_SERVER_VERSION` doit
-   correspondre à la valeur de `SELECT VERSION()`. Doctrine a été validé
-   sur MySQL 8.4.13.
-3. Vérifier la connexion et la configuration des migrations, sans écrire :
-
-   ```bash
-   php bin/console dbal:run-sql 'SELECT VERSION(), @@character_set_database, @@default_storage_engine'
-   php bin/console doctrine:migrations:status
-   ```
-
-Si MySQL n'est pas installé et que Docker est accessible, utiliser un
-conteneur **de développement uniquement**. Préparer un fichier ignoré
-`.env.mysql.local`, contenant `MYSQL_DATABASE`, `MYSQL_USER`,
-`MYSQL_PASSWORD` et `MYSQL_ROOT_PASSWORD` (deux mots de passe distincts).
-Vérifier que le port 3306 est libre avant de démarrer :
+travailler avec Doctrine, utiliser une instance MySQL 8.4 locale (Docker
+et Compose requis, port 3306 libre). Sur un premier démarrage sans volume :
 
 ```bash
-docker run --rm --detach --name regional-carpooling-mysql \
-  --publish 127.0.0.1:3306:3306 --env-file .env.mysql.local \
-  --volume regional-carpooling-mysql:/var/lib/mysql \
-  mysql:8.4 --character-set-server=utf8mb4 \
-  --collation-server=utf8mb4_0900_ai_ci --default-storage-engine=InnoDB
+bin/setup-local-database
+docker compose -f compose.dev.yaml up -d --wait
 ```
 
-Attendre la fin de l'initialisation puis configurer l'URL locale. Le volume
-nommé conserve les données de développement lorsque le conteneur s'arrête.
-Le conteneur jetable utilisé pour valider la phase 1 ne fait pas partie
-de cette installation.
+Ce script crée ou complète les fichiers locaux ignorés, sans afficher leurs
+secrets. Il refuse d'écraser les accès existants. Si un volume existe déjà,
+conserver ses fichiers de configuration : les scripts d'initialisation MySQL
+ne sont lancés que sur un volume neuf.
+
+L'instance écoute sur `127.0.0.1:3306`, avec un volume nommé indépendant du
+conteneur. La base `regional_carpooling` utilise le compte applicatif via
+`DATABASE_URL` dans `.env.local`. `regional_carpooling_test` dispose d'un
+compte distinct via `TEST_DATABASE_URL` dans `.env.test.local`. Les deux
+schémas sont en utf8mb4, collation `utf8mb4_0900_ai_ci`, et InnoDB par défaut.
+Ne jamais utiliser le compte root dans Symfony. Si un MySQL compatible est
+déjà provisionné manuellement, créer les mêmes deux bases et comptes isolés,
+renseigner les deux URL et aligner `MYSQL_SERVER_VERSION` sur `SELECT VERSION()`.
+
+```bash
+php bin/console dbal:run-sql 'SELECT VERSION(), DATABASE(), @@default_storage_engine'
+php bin/console dbal:run-sql --env=test 'SELECT VERSION(), DATABASE(), @@default_storage_engine'
+```
+
+Pour arrêter sans effacer les données : `docker compose -f compose.dev.yaml stop`.
+Pour reprendre : relancer `up -d --wait` sans régénérer les secrets.
 
 ## Lancement et tests
 

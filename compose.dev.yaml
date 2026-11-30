@@ -1,0 +1,22 @@
+name: regional-carpooling-dev
+services:
+    mysql:
+        image: mysql:8.4@sha256:8c233bad33d520a7aae1c1e619c3a9775f4a1ba2d463d692fada04ec7f40be00
+        env_file: .env.mysql.local
+        ports:
+            - "127.0.0.1:3306:3306"
+        command:
+            - --character-set-server=utf8mb4
+            - --collation-server=utf8mb4_0900_ai_ci
+            - --default-storage-engine=InnoDB
+        volumes:
+            - mysql-data:/var/lib/mysql
+            - ./docker/mysql/10-test-database.sh:/docker-entrypoint-initdb.d/10-test-database.sh:ro
+        healthcheck:
+            test: ["CMD-SHELL", "MYSQL_PWD=$${MYSQL_PASSWORD} mysql --protocol=TCP -h 127.0.0.1 -u $${MYSQL_USER} $${MYSQL_DATABASE} -Nse 'SELECT 1'"]
+            interval: 3s
+            timeout: 3s
+            retries: 30
+            start_period: 10s
+volumes:
+    mysql-data:
