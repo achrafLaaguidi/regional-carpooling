@@ -1,0 +1,297 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Entity;
+
+use App\Domain\Money;
+use App\Domain\Time;
+use App\Enum\TripStatus;
+use App\Repository\TripRepository;
+use DateTimeImmutable;
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
+use Doctrine\ORM\Mapping as ORM;
+
+#[ORM\Entity(repositoryClass: TripRepository::class)]
+#[ORM\Table(name: 'trip')]
+#[ORM\Index(name: 'idx_trip_driver_status', columns: ['driver_id', 'status'])]
+#[ORM\Index(name: 'idx_trip_status', columns: ['status'])]
+class Trip
+{
+    #[ORM\Id]
+    #[ORM\GeneratedValue]
+    #[ORM\Column]
+    private ?int $id = null;
+
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(nullable: false)]
+    private User $driver;
+
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(nullable: false)]
+    private Vehicle $vehicle;
+
+    #[ORM\Column]
+    private int $seatCapacity;
+
+    #[ORM\Column(length: 16, enumType: TripStatus::class)]
+    private TripStatus $status = TripStatus::DRAFT;
+
+    #[ORM\Column]
+    private DateTimeImmutable $createdAt;
+
+    #[ORM\Column]
+    private DateTimeImmutable $updatedAt;
+
+    #[ORM\Column(nullable: true)]
+    private ?DateTimeImmutable $publishedAt = null;
+
+    #[ORM\Column(nullable: true)]
+    private ?DateTimeImmutable $completedAt = null;
+
+    #[ORM\Column(nullable: true)]
+    private ?DateTimeImmutable $cancelledAt = null;
+
+    #[ORM\Column(nullable: true)]
+    private ?DateTimeImmutable $itineraryLockedAt = null;
+
+    /** @var Collection<int, TripStop> */
+    #[ORM\OneToMany(targetEntity: TripStop::class, mappedBy: 'trip')]
+    #[ORM\OrderBy(['position' => 'ASC'])]
+    private Collection $stops;
+
+    /** @var Collection<int, TripSegment> */
+    #[ORM\OneToMany(targetEntity: TripSegment::class, mappedBy: 'trip')]
+    private Collection $segments;
+
+    public function __construct(User $driver, Vehicle $vehicle, int $seatCapacity, DateTimeImmutable $createdAt)
+    {
+        if ($vehicle->getOwner() !== $driver || $seatCapacity < 1 || $seatCapacity > $vehicle->getPassengerCapacity()) {
+            throw new \InvalidArgumentException('Trip must use the driver vehicle and offer a valid capacity.');
+        }
+
+        $this->driver = $driver;
+        $this->vehicle = $vehicle;
+        $this->seatCapacity = $seatCapacity;
+        $this->createdAt = $this->updatedAt = Time::utc($createdAt);
+        $this->stops = new ArrayCollection();
+        $this->segments = new ArrayCollection();
+    }
+
+    public function addStop(City $city, ?DateTimeImmutable $arrival, ?DateTimeImmutable $departure): TripStop
+    {
+        $this->requireDraft();
+        foreach ($this->stops as $stop) {
+            if ($stop->getCity()->getSlug() === $city->getSlug()) {
+                throw new \InvalidArgumentException('A journey cannot visit the same city twice.');
+            }
+        }
+
+        $stop = new TripStop($this, $city, $this->stops->count(), $arrival, $departure);
+        $this->stops->add($stop);
+
+        return $stop;
+    }
+
+    public function addSegment(TripStop $from, TripStop $to, int $priceCents, ?int $distanceMeters = null): TripSegment
+    {
+        $this->requireDraft();
+        if (!$this->stops->contains($from) || !$this->stops->contains($to)) {
+            throw new \InvalidArgumentException('Segment endpoints must be in the itinerary.');
+        }
+        foreach ($this->segments as $segment) {
+            if ($segment->getFromStop() === $from || $segment->getToStop() === $to) {
+                throw new \InvalidArgumentException('Duplicate itinerary segment.');
+            }
+        }
+
+        $segment = new TripSegment($this, $from, $to, $priceCents, $distanceMeters);
+        $this->segments->add($segment);
+
+        return $segment;
+    }
+
+    /** @return list<TripStop> */
+    public function getStops(): array
+    {
+        return array_values($this->stops->toArray());
+    }
+
+    /** @return list<TripSegment> */
+    public function getSegments(): array
+    {
+        return array_values($this->segments->toArray());
+    }
+
+    public function publish(DateTimeImmutable $at): void
+    {
+        $this->requireDraft();
+        $at = Time::utc($at);
+        $stops = $this->getStops();
+        $last = count($stops) - 1;
+        if ($last < 1 || $this->segments->count() !== $last
+            || $at < $this->updatedAt || $stops[0]->getScheduledDepartureAt() === null
+            || $at >= $stops[0]->getScheduledDepartureAt()
+        ) {
+            throw new \DomainException('Publication needs a complete itinerary and a future departure.');
+        }
+
+        foreach ($stops as $position => $stop) {
+            $arrival = $stop->getScheduledArrivalAt();
+            $departure = $stop->getScheduledDepartureAt();
+            if ($stop->getPosition() !== $position || ($arrival === null) !== ($position === 0)
+                || ($departure === null) !== ($position === $last)
+                || ($position > 0 && $arrival <= $stops[$position - 1]->getScheduledDepartureAt())
+            ) {
+                throw new \DomainException('Itinerary stops must have a coherent chronological schedule.');
+            }
+        }
+
+        $this->publishedAt = $this->updatedAt = $at;
+        $this->status = TripStatus::PUBLISHED;
+    }
+
+    public function quotePortion(TripStop $boarding, TripStop $alighting): int
+    {
+        if (!$this->stops->contains($boarding) || !$this->stops->contains($alighting)
+            || $boarding->getPosition() >= $alighting->getPosition()
+        ) {
+            throw new \InvalidArgumentException('Invalid booking endpoints.');
+        }
+        $cents = 0;
+        $covered = 0;
+        foreach ($this->segments as $segment) {
+            $position = $segment->getFromStop()->getPosition();
+            if ($position >= $boarding->getPosition() && $position < $alighting->getPosition()) {
+                if ($segment->getPriceCents() > Money::MAX_CENTS - $cents) {
+                    throw new \DomainException('Portion price exceeds the supported limit.');
+                }
+                $cents += $segment->getPriceCents();
+                ++$covered;
+            }
+        }
+        if ($covered !== $alighting->getPosition() - $boarding->getPosition()) {
+            throw new \DomainException('The requested portion is incomplete.');
+        }
+
+        return $cents;
+    }
+
+    /** Called by booking confirmation; never clear the first confirmation timestamp. */
+    public function lockItinerary(DateTimeImmutable $at): void
+    {
+        $at = Time::utc($at);
+        if ($this->status !== TripStatus::PUBLISHED || $at < $this->publishedAt) {
+            throw new \DomainException('Only a published itinerary can be locked by confirmation.');
+        }
+        if ($this->itineraryLockedAt === null) {
+            $this->itineraryLockedAt = $at;
+            if ($at > $this->updatedAt) {
+                $this->updatedAt = $at;
+            }
+        }
+    }
+
+    public function start(DateTimeImmutable $at): void
+    {
+        $at = Time::utc($at);
+        $first = $this->stops->first();
+        if ($this->status !== TripStatus::PUBLISHED || $first === false
+            || $at < $first->getScheduledDepartureAt() || $at < $this->updatedAt
+        ) {
+            throw new \DomainException('Trip cannot start yet.');
+        }
+        $this->updatedAt = $at;
+        $this->status = TripStatus::IN_PROGRESS;
+    }
+
+    public function complete(DateTimeImmutable $at): void
+    {
+        $at = Time::utc($at);
+        $last = $this->stops->last();
+        if ($this->status !== TripStatus::IN_PROGRESS || $last === false
+            || $at < $last->getScheduledArrivalAt() || $at < $this->updatedAt
+        ) {
+            throw new \DomainException('Trip cannot complete yet.');
+        }
+        $this->completedAt = $this->updatedAt = $at;
+        $this->status = TripStatus::COMPLETED;
+    }
+
+    public function cancel(DateTimeImmutable $at): void
+    {
+        $at = Time::utc($at);
+        $first = $this->stops->first();
+        if (!in_array($this->status, [TripStatus::DRAFT, TripStatus::PUBLISHED], true)
+            || $at < $this->updatedAt
+            || ($this->status === TripStatus::PUBLISHED && ($first === false || $at >= $first->getScheduledDepartureAt()))
+        ) {
+            throw new \DomainException('Trip cannot be cancelled at this time.');
+        }
+        $this->cancelledAt = $this->updatedAt = $at;
+        $this->status = TripStatus::CANCELLED;
+    }
+
+    private function requireDraft(): void
+    {
+        if ($this->status !== TripStatus::DRAFT || $this->itineraryLockedAt !== null) {
+            throw new \DomainException('Editing this itinerary is not supported.');
+        }
+    }
+
+    public function getId(): ?int
+    {
+        return $this->id;
+    }
+
+    public function getDriver(): User
+    {
+        return $this->driver;
+    }
+
+    public function getVehicle(): Vehicle
+    {
+        return $this->vehicle;
+    }
+
+    public function getSeatCapacity(): int
+    {
+        return $this->seatCapacity;
+    }
+
+    public function getStatus(): TripStatus
+    {
+        return $this->status;
+    }
+
+    public function getCreatedAt(): DateTimeImmutable
+    {
+        return $this->createdAt;
+    }
+
+    public function getUpdatedAt(): DateTimeImmutable
+    {
+        return $this->updatedAt;
+    }
+
+    public function getPublishedAt(): ?DateTimeImmutable
+    {
+        return $this->publishedAt;
+    }
+
+    public function getCompletedAt(): ?DateTimeImmutable
+    {
+        return $this->completedAt;
+    }
+
+    public function getCancelledAt(): ?DateTimeImmutable
+    {
+        return $this->cancelledAt;
+    }
+
+    public function getItineraryLockedAt(): ?DateTimeImmutable
+    {
+        return $this->itineraryLockedAt;
+    }
+}

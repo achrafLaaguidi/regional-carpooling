@@ -1,5 +1,7 @@
 doctrine:
     dbal:
+        types:
+            datetime_immutable: App\Doctrine\UtcDateTimeImmutableType
         url: '%env(DATABASE_URL)%'
         server_version: '%env(MYSQL_SERVER_VERSION)%'
         charset: utf8mb4
