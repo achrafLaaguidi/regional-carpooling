@@ -1,0 +1,28 @@
+
+###> symfony/framework-bundle ###
+/.env.local
+/.env.local.php
+/.env.*.local
+/config/secrets/prod/prod.decrypt.private.php
+/public/bundles/
+/var/
+/vendor/
+###< symfony/framework-bundle ###
+
+# Symfony : fichiers générés et clés de déchiffrement
+/config/reference.php
+/config/secrets/*/*.decrypt.private.php
+/.phpunit.cache/
+/.phpunit.result.cache
+/phpunit.xml
+
+# Environnement de travail et traces privées
+/.ai-local/
+/.agents/
+/.aws/
+/.codex/
+/.idea/
+/.vscode/
+*.swp
+*.tmp
+.DS_Store
