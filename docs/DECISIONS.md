@@ -1,6 +1,6 @@
 # Journal des décisions
 
-Ces décisions portent sur le socle. Elles n'approuvent aucune règle métier.
+Les ADR 001–007 concernent le socle. Les politiques de phase 2 sont des choix du projet, pas des prescriptions d'EMC.
 
 ### ADR-001 — Monolithe modulaire
 - **Date :** 30 novembre 2026
@@ -65,12 +65,88 @@ Ces décisions portent sur le socle. Elles n'approuvent aucune règle métier.
 - **Justification :** Tester et faire évoluer le métier séparément de la présentation.
 - **Conséquences :** Aucun service ou repository vide n'est créé à ce stade.
 
-## Questions métier à valider en phase 2
+## Questions métier du sujet 3 et décisions de phase 2
 
-| Question reprise du brief | Statut |
-| --- | --- |
-| Une place libérée à une étape intermédiaire peut-elle être revendue pour la suite du trajet ? | En attente de validation |
-| Comment se calcule le prix d'une portion de trajet ? | En attente de validation |
-| Que se passe-t-il quand le conducteur modifie un horaire ou supprime une étape après des réservations ? | En attente de validation |
-| Un passager peut-il réserver plusieurs places en une fois ? | En attente de validation |
-| Qui note qui, et quand ? | En attente de validation |
+Les trois sources officielles Markdown locales ont été lues. Elles demandent
+des réponses justifiées sans imposer les réponses ou seuils ci-dessous.
+
+### ADR-008 — Une place libérée à une étape intermédiaire peut-elle être revendue ?
+- **Date :** 30 novembre 2026. **Statut :** adoptée.
+- **Contexte :** les trajets comportent des réservations partielles.
+- **Décision :** oui ; intervalle demi-ouvert et capacité calculée par segment.
+- **Alternatives envisagées :** compteur global ou inventaire de sièges numérotés.
+- **Justification :** réutilisation sans double comptage et sans gestion de sièges physiques.
+- **Conséquences :** disponibilité d'une portion = minimum de ses segments.
+- **Implémentation :** modèle et tests de données P2 ; service transactionnel P4.
+
+### ADR-009 — Comment se calcule le prix d'une portion ?
+- **Date :** 30 novembre 2026. **Statut :** adoptée.
+- **Contexte :** le conducteur fixe les prix ; OSRM fera plus tard une suggestion.
+- **Décision :** somme des segments × quantité, en centimes MAD entiers ; instantané de réservation, plafonné à 100 000 000 centimes.
+- **Alternatives envisagées :** prix fixe par trajet, prorata, flottants.
+- **Justification :** prix explicite pour chaque étape et historique stable.
+- **Conséquences :** réévaluer le devis sous verrou à la confirmation future ; aucun appel réseau.
+- **Implémentation :** types, bornes et instantané P2 ; confirmation P4 ; suggestion en phase API.
+
+### ADR-010 — Que se passe-t-il si le conducteur change un horaire ou supprime une étape ?
+- **Date :** 30 novembre 2026. **Statut :** adoptée.
+- **Contexte :** protéger l'itinéraire acheté, même après annulation d'une réservation.
+- **Décision :** itinéraire, véhicule, horaires, tarifs et capacité modifiables avant la première confirmation seulement, avec validation ; conserver le marqueur permanent. Annuler le trajet plutôt que modifier un trajet verrouillé.
+- **Alternatives envisagées :** replanification consentie, verrou limité aux réservations actives.
+- **Justification :** prévisibilité et absence de réécriture historique.
+- **Conséquences :** mutations publiques différées ; confirmation et modifications utiliseront le verrou Trip.
+- **Implémentation :** marqueur P2 ; édition et verrou transactionnel P4.
+
+### ADR-011 — Un passager peut-il réserver plusieurs places ?
+- **Date :** 30 novembre 2026. **Statut :** adoptée.
+- **Contexte :** un compte peut voyager avec des accompagnants.
+- **Décision :** oui ; quantité entière positive limitée sur chaque segment ; conducteur exclu de son propre trajet.
+- **Alternatives envisagées :** un billet par compte ou un compte par accompagnant.
+- **Justification :** une référence et un payeur par réservation.
+- **Conséquences :** pas d'identité ni d'avis distinct pour les accompagnants.
+- **Implémentation :** quantité et identité P2 ; vérification de capacité P4.
+
+### ADR-012 — Qui note qui, et quand ?
+- **Date :** 30 novembre 2026. **Statut :** adoptée.
+- **Contexte :** l'avis doit correspondre à une expérience réelle.
+- **Décision :** trajet et réservation terminés ; conducteur et compte passager se notent de 1 à 5, une fois par auteur/réservation.
+- **Alternatives envisagées :** avis unilatéraux ou ouverts à tous après le trajet.
+- **Justification :** éviter les avis d'inconnus ou après annulation.
+- **Conséquences :** deux avis valides au maximum ; moyenne dérivée.
+- **Implémentation :** invariants et unicité P2 ; autorisation et soumission P4.
+
+### ADR-013 — Annulations et remboursements
+- **Date :** 30 novembre 2026. **Statut :** adoptée, workflow différé.
+- **Contexte :** le sujet demande des règles distinctes sans fixer de seuil.
+- **Décision :** passager avant son embarquement : remboursement complet à ≥24 h, sinon 50 % arrondis par défaut au centime inférieur (`intdiv(montant, 2)`). Conducteur avant le départ du trajet : annulation des réservations actives et remboursement complet des sommes payées. À l'heure limite, refus.
+- **Alternatives envisagées :** appliquer le même barème à tous ou autoriser après départ.
+- **Justification :** règle déterministe, adaptée à l'impact pour le passager.
+- **Conséquences :** aucun effacement ; statuts et montants locaux distincts ; pas de flux après départ du trajet dans le MVP.
+- **Implémentation :** historique et exemples P2 ; règles complètes et tests P4.
+
+### ADR-014 — UTC et calendrier local
+- **Date :** 30 novembre 2026. **Statut :** adoptée.
+- **Contexte :** Marrakech et Agadir partagent le fuseau de présentation, pas un décalage fixe.
+- **Décision :** heure UTC, à la seconde, pour persister et comparer ; convertir vers `Africa/Casablanca` pour afficher. L'entrée future refusera une heure locale inexistante ou exigera un décalage explicite en cas d'ambiguïté ; vérifier puis convertir en UTC.
+- **Alternatives envisagées :** stocker des horaires muraux ou coder +01:00.
+- **Justification :** chronologie et seuil de remboursement indépendants des changements de fuseau.
+- **Conséquences :** premier arrêt sans arrivée, dernier sans départ, arrivée ≤ départ en escale, et durée strictement positive entre étapes.
+- **Implémentation :** normalisation et validation P2 ; saisie/affichage ultérieurs.
+
+### ADR-015 — Contraintes et concurrence
+- **Date :** 30 novembre 2026. **Statut :** adoptée.
+- **Contexte :** Doctrine ne représente pas les CHECK MySQL ; un trajet offre une capacité partagée.
+- **Décision :** FK simples restrictives et CHECK nommés dans la migration ; validation de la cohérence entre référents dans le modèle. En phase 4, verrou Trip et relecture fraîche en READ COMMITTED pour toutes les opérations touchant la capacité.
+- **Alternatives envisagées :** FK composites redondantes avec les associations ORM ; compteur de places ; verrouiller seulement les réservations déjà présentes.
+- **Justification :** mappings simples et protection explicite de l'intervalle, y compris lorsqu'aucune réservation ne préexiste.
+- **Conséquences :** SQL direct peut contourner les règles inter-entités ; garder et tester séparément les CHECK après chaque migration.
+- **Implémentation :** schéma et contrôles P2 ; gestion des courses et retries P4.
+
+### ADR-016 — Développement et test sur MySQL
+- **Date :** 30 novembre 2026. **Statut :** adoptée.
+- **Contexte :** reproduire les contraintes et éviter tout test sur les données de développement.
+- **Décision :** une instance MySQL 8.4 persistante, locale ; deux bases et comptes cloisonnés. Fixtures protégées contre une purge par défaut dans les instructions.
+- **Alternatives envisagées :** une même base, deux serveurs ou SQLite.
+- **Justification :** permissions de base distinctes, compatibilité et peu d'infrastructure.
+- **Conséquences :** les essais DB nécessitent le provisionnement local ; pas de configuration de livraison.
+- **Implémentation :** P2.
