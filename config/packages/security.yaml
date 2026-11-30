@@ -1,0 +1,5 @@
+security:
+    # Le bundle est disponible ; l'authentification sera configurée ultérieurement.
+    firewalls:
+        main:
+            lazy: true

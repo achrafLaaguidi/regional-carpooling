@@ -12,9 +12,7 @@
 # Symfony : fichiers générés et clés de déchiffrement
 /config/reference.php
 /config/secrets/*/*.decrypt.private.php
-/.phpunit.cache/
 /.phpunit.result.cache
-/phpunit.xml
 
 # Environnement de travail et traces privées
 /.ai-local/
@@ -26,3 +24,8 @@
 *.swp
 *.tmp
 .DS_Store
+
+###> phpunit/phpunit ###
+/phpunit.xml
+/.phpunit.cache/
+###< phpunit/phpunit ###
