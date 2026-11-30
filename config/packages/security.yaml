@@ -1,5 +1,14 @@
 security:
-    # Le bundle est disponible ; l'authentification sera configurée ultérieurement.
+    # Hashing is available for fixtures; authentication is not configured.
+    password_hashers:
+        App\Entity\User: auto
     firewalls:
         main:
             lazy: true
+
+when@test:
+    security:
+        password_hashers:
+            App\Entity\User:
+                algorithm: bcrypt
+                cost: 4
