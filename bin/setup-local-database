@@ -15,6 +15,9 @@ set -o noclobber
     printf 'MYSQL_PASSWORD=%s\nMYSQL_ROOT_PASSWORD=%s\n' "$app_password" "$root_password"
     printf 'CARPOOL_TEST_PASSWORD=%s\n' "$test_password"
 } > .env.mysql.local
+if ! grep -qs '^APP_SECRET=' .env.local; then
+    printf '\nAPP_SECRET=%s\n' "$(openssl rand -hex 32)" >> .env.local
+fi
 printf '\nDATABASE_URL="mysql://regional_carpooling_app:%s@127.0.0.1:3306/regional_carpooling"\n' "$app_password" >> .env.local
 printf 'TEST_DATABASE_URL="mysql://regional_carpooling_test:%s@127.0.0.1:3306/regional_carpooling_test"\n' "$test_password" > .env.test.local
 chmod 600 .env.mysql.local .env.local .env.test.local

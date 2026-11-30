@@ -6,7 +6,8 @@ Plateforme de covoiturage régional au Maroc, sujet 3 du challenge EMC PFE.
 Consulter `README.md`, `docs/MODELE.md` et `docs/DECISIONS.md`, ainsi que les
 documents officiels s'ils sont disponibles. Lire le code et la documentation
 existants avant toute modification. Respecter la phase autorisée ; ne pas
-implémenter de fonctionnalité sans rapport. La phase 1 installe uniquement le socle.
+implémenter de fonctionnalité sans rapport. Le modèle et la base de données de
+phase 2 n'autorisent pas à anticiper le back-office ou les workflows.
 
 ## Socle et conventions
 
@@ -27,6 +28,10 @@ implémenter de fonctionnalité sans rapport. La phase 1 installe uniquement le 
 - Ne jamais exposer de secrets. Utiliser l'environnement ou des fichiers locaux
   ignorés. En production, désactiver le debug. Ne jamais tester sur la base de
   développement ou de production.
+- Vérifier l'identité du compte et du schéma de test avant toute écriture.
+  Charger les fixtures uniquement sur un schéma métier vide, avec `--append`.
+- Les migrations sont la source du schéma. Préserver les CHECK MySQL nommés,
+  que Doctrine ne compare pas ; les vérifier par les métadonnées et des rejets SQL.
 - Ajouter les tests utiles et exécuter les validations pertinentes (PHPUnit,
   linters, vérifications Composer). Ne jamais déclarer un test réussi sans
   l'avoir lancé et ne jamais inventer de sortie de commande.

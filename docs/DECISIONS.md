@@ -118,7 +118,7 @@ des réponses justifiées sans imposer les réponses ou seuils ci-dessous.
 ### ADR-013 — Annulations et remboursements
 - **Date :** 30 novembre 2026. **Statut :** adoptée, workflow différé.
 - **Contexte :** le sujet demande des règles distinctes sans fixer de seuil.
-- **Décision :** passager avant son embarquement : remboursement complet à ≥24 h, sinon 50 % arrondis par défaut au centime inférieur (`intdiv(montant, 2)`). Conducteur avant le départ du trajet : annulation des réservations actives et remboursement complet des sommes payées. À l'heure limite, refus.
+- **Décision :** passager avant son embarquement : remboursement complet à ≥24 h, sinon 50 % arrondis au centime inférieur (`intdiv(montant, 2)`). Un résultat nul ne génère pas de mouvement. Conducteur avant le départ du trajet : annulation des réservations actives et remboursement complet des sommes payées. À l'heure limite, refus. La limite globale du MVP exclut les annulations après le départ du trajet, y compris avant un embarquement intermédiaire ; les délais de remboursement se calculent par rapport à cet embarquement.
 - **Alternatives envisagées :** appliquer le même barème à tous ou autoriser après départ.
 - **Justification :** règle déterministe, adaptée à l'impact pour le passager.
 - **Conséquences :** aucun effacement ; statuts et montants locaux distincts ; pas de flux après départ du trajet dans le MVP.
@@ -145,7 +145,7 @@ des réponses justifiées sans imposer les réponses ou seuils ci-dessous.
 ### ADR-016 — Développement et test sur MySQL
 - **Date :** 30 novembre 2026. **Statut :** adoptée.
 - **Contexte :** reproduire les contraintes et éviter tout test sur les données de développement.
-- **Décision :** une instance MySQL 8.4 persistante, locale ; deux bases et comptes cloisonnés. Fixtures protégées contre une purge par défaut dans les instructions.
+- **Décision :** une instance MySQL 8.4 persistante, locale ; deux bases et comptes cloisonnés. Seule la commande de chargement en mode `--append` est documentée ; la fixture refuse tout schéma métier non vide.
 - **Alternatives envisagées :** une même base, deux serveurs ou SQLite.
 - **Justification :** permissions de base distinctes, compatibilité et peu d'infrastructure.
 - **Conséquences :** les essais DB nécessitent le provisionnement local ; pas de configuration de livraison.

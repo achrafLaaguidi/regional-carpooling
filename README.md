@@ -10,20 +10,18 @@ réservations concurrentes.
 
 ## État du projet
 
-La **phase 1 d'initialisation** livre un socle Symfony, une page d'accueil et un
-test fonctionnel. Elle ne valide aucun niveau du challenge. L'intitulé des
-niveaux et la pile ci-dessous sont repris du brief fourni : les fichiers sources
-`README.pdf`/`README.md`, `00-demarche.pdf`/`00-demarche.md` et
-`sujet-3-covoiturage.pdf`/`sujet-3-covoiturage.md` n'étaient pas disponibles
-avant l'initialisation.
+La **phase 2** livre les neuf entités du domaine, la migration MySQL,
+le jeu de données marocain et des tests SQL sur une base isolée. Les trois
+documents officiels Markdown ont été consultés localement ; les originaux
+ne sont pas publiés dans le dépôt.
 
-| Niveau du challenge (selon le brief) | État |
+| Niveau officiel | État |
 | --- | --- |
-| 1 — Modélisation du domaine | Non terminé |
-| 2 — Règles métier et intégrité des données | Non terminé |
-| 3 — Application web fonctionnelle | Non terminé |
-| 4 — Intégration d'API externes | Non terminé |
-| 5 — Déploiement reproductible | Non terminé |
+| 1 — Modéliser | Partiellement terminé : schéma, migrations et données ; back-office à faire |
+| 2 — Faire respecter les règles | Modèle et contraintes locales prêts ; workflows et concurrence non implémentés |
+| 3 — En faire un produit | Non terminé : seule la page d'accueil est disponible |
+| 4 — S'ouvrir au monde | Non commencé : coordonnées et distances seulement modélisées |
+| 5 — Livrer | Non terminé : Compose MySQL de développement uniquement |
 
 ## Technologies
 
@@ -48,10 +46,11 @@ composer install
 composer check-platform-reqs
 ```
 
-Pour une première installation, copier `.env.example` vers `.env.local`
-sans écraser une configuration existante. Garder `APP_ENV=dev`, renseigner
-un `APP_SECRET` aléatoire propre à l'installation et configurer
-`DATABASE_URL` uniquement dans le fichier local ignoré. Pour la production,
+Avec le Compose de développement, utiliser le script ci-dessous avant de
+créer manuellement `.env.local`. Pour une installation manuelle, reprendre
+les valeurs de `.env.example` sans écraser une configuration existante,
+garder `APP_ENV=dev` et générer un `APP_SECRET` propre à l'installation.
+Renseigner les URL uniquement dans les fichiers locaux ignorés. Pour la production,
 injecter les variables du déploiement et imposer `APP_ENV=prod` et
 `APP_DEBUG=0`.
 
@@ -77,16 +76,57 @@ conteneur. La base `regional_carpooling` utilise le compte applicatif via
 compte distinct via `TEST_DATABASE_URL` dans `.env.test.local`. Les deux
 schémas sont en utf8mb4, collation `utf8mb4_0900_ai_ci`, et InnoDB par défaut.
 Ne jamais utiliser le compte root dans Symfony. Si un MySQL compatible est
-déjà provisionné manuellement, créer les mêmes deux bases et comptes isolés,
-renseigner les deux URL et aligner `MYSQL_SERVER_VERSION` sur `SELECT VERSION()`.
+déjà provisionné manuellement, créer les mêmes bases et comptes isolés
+(`regional_carpooling_app` et `regional_carpooling_test`), renseigner les
+deux URL et aligner `MYSQL_SERVER_VERSION` sur `SELECT VERSION()`.
+
+Vérifier la cible et le compte avant les écritures :
 
 ```bash
-php bin/console dbal:run-sql 'SELECT VERSION(), DATABASE(), @@default_storage_engine'
-php bin/console dbal:run-sql --env=test 'SELECT VERSION(), DATABASE(), @@default_storage_engine'
+php bin/console dbal:run-sql 'SELECT VERSION(), DATABASE(), CURRENT_USER(), @@default_storage_engine'
+php bin/console dbal:run-sql --env=test 'SELECT VERSION(), DATABASE(), CURRENT_USER(), @@default_storage_engine'
 ```
+
+Une fois les noms et comptes vérifiés, appliquer la même migration aux
+deux schémas :
+
+```bash
+php bin/console doctrine:migrations:migrate --no-interaction
+php bin/console doctrine:migrations:migrate --env=test --no-interaction
+php bin/console doctrine:schema:validate
+php bin/console doctrine:schema:validate --env=test
+```
+
+Utiliser les migrations pour toute évolution, pas `doctrine:schema:update --force`.
+L'introspection Doctrine ignore les CHECK MySQL ajoutés par la migration ;
+les tests vérifient leur présence, leur activation et des valeurs refusées.
 
 Pour arrêter sans effacer les données : `docker compose -f compose.dev.yaml stop`.
 Pour reprendre : relancer `up -d --wait` sans régénérer les secrets.
+
+## Données de démonstration
+
+Sur la base locale de développement **fraîchement migrée et vide**, sans
+données à préserver dans ses tables métier :
+
+```bash
+php bin/console doctrine:fixtures:load --append --group=DemoFixtures --no-interaction
+```
+
+Ne pas omettre `--append` : la commande Doctrine sans cette option peut
+purger le schéma avant d'appeler la fixture. Le chargement n'est pas
+idempotent ; en mode sans purge un second chargement est refusé. Ne pas
+charger ces données dans la base de test : la suite construit ses propres
+données sous transaction et les annule après chaque test.
+
+Le jeu fournit 8 villes, 8 comptes fictifs (`example.test`), 4 véhicules,
+8 trajets, 20 arrêts, 12 segments, 11 réservations, 11 paiements simulés et
+2 avis. Il montre notamment deux portions contiguës qui réutilisent la
+capacité, un segment plein, une réservation complète, deux tailles de groupe,
+des remboursements total et partiel et des avis mutuels. Horaires relatifs au
+jour du chargement ; coordonnées et distances approximatives, non vérifiées
+par une API. Mots de passe aléatoires hachés avec Symfony, sans accès de
+démonstration à publier ni écran de connexion.
 
 ## Lancement et tests
 
@@ -104,30 +144,35 @@ php bin/console lint:twig templates/
 composer audit --locked
 ```
 
-PHPUnit force `APP_ENV=test`. Doctrine utilise `TEST_DATABASE_URL` en test,
-pas `DATABASE_URL`. Le DSN par défaut pointe vers un port local non provisionné
-et une base distincte. Lorsque des tests d'intégration seront ajoutés,
-renseigner dans `.env.test.local` les identifiants d'un compte distinct,
-limité à une base de test dédiée. Ne pas utiliser les bases de développement
-ou de production.
+PHPUnit force `APP_ENV=test`. Les tests d'intégration exigent
+`TEST_DATABASE_URL` et vérifient avant toute écriture que le nom de la base
+et le compte sont tous deux `regional_carpooling_test`. Le DSN par défaut
+est non connectable ; avec ce seul DSN, les tests MySQL sont ignorés avec
+un message explicite et le test d'accueil et les tests du modèle continuent.
+Après provisionnement, vérifier que toute la suite s'exécute sans test ignoré.
 
 ## Architecture et feuille de route
 
 - `config/` : configuration Symfony, Doctrine et Migrations.
 - `src/Controller/`, `templates/`, `public/` : présentation HTML et point d'entrée HTTP.
-- `src/Entity/` et `migrations/` : chemins configurés, sans domaine ni migration.
-- `tests/Functional/` : démarrage du noyau et vérification de l'accueil.
-- `docs/` : [préparation du modèle](docs/MODELE.md),
-  [journal des décisions](docs/DECISIONS.md) et trace d'initialisation.
+- `src/Entity/`, `src/Enum/` : User, City, Vehicle, Trip, TripStop, TripSegment,
+  Booking, Payment et Review, avec états et invariants locaux.
+- `src/Repository/` : accès en lecture par conducteur ou passager et par état.
+- `migrations/`, `src/DataFixtures/` : DDL MySQL et données fictives.
+- `tests/Unit/`, `tests/Integration/`, `tests/Functional/` : tests du modèle, de
+  MySQL, des fixtures et de l'accueil.
+- `docs/` : [ERD et modèle](docs/MODELE.md), [décisions](docs/DECISIONS.md) et
+  [journal de phase 2](docs/ai/phase-02-domain-modelling.md).
 
-Le monolithe s'appuie sur l'injection de dépendances de Symfony. La prochaine
-phase validera les questions métier puis modélisera le domaine. Viendront
-ensuite les invariants et les transactions, l'interface, la géolocalisation
-et le routage, puis le déploiement.
+### Limites et suite
 
-### Limites connues
+Le modèle ne fournit pas la confirmation transactionnelle, la recherche,
+l'authentification, les workflows d'annulation ou de dépôt d'avis, les API
+externes ni un déploiement complet. Le back-office EasyAdmin est le périmètre
+de la phase 3. Les tests de concurrence et les workflows métier relèvent
+de la phase 4 du projet ; ce sont des phases de travail distinctes des niveaux
+officiels EMC.
 
-Pas d'entités, de migrations de domaine, de comptes, de réservations, de
-paiements ni d'intégrations en phase 1. Aucune base persistante, CI ni image
-de déploiement n'est fournie. Les documents sources du challenge restent à
-récupérer pour confirmer ses contraintes et livrables.
+La livraison devra conserver l'historique public et inclure une note
+conceptuelle d'une page en PDF. Le déploiement complet et `INSTALL.md`
+relèvent du niveau 5 ; l'archive IA de soumission est facultative.
