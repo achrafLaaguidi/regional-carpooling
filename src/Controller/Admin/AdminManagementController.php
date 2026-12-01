@@ -155,8 +155,10 @@ final class AdminManagementController extends AbstractController
         return $this->handle($request, $form, 'Ajouter une étape en fin de trajet', 'trip', function (array $data) use ($trip): void {
             $arrival = self::localTime($data['arrival']);
             $departure = self::localTime($data['departure']);
-            $this->drafts->write($trip, function (Trip $fresh) use ($data, $arrival, $departure): void {
-                $this->em->persist($fresh->appendScheduledStop($data['city'], $arrival, $departure));
+            $cityId = $data['city']->getId();
+            $this->drafts->write($trip, function (Trip $fresh) use ($cityId, $arrival, $departure): void {
+                $city = $this->em->find(City::class, $cityId) ?? throw $this->createNotFoundException();
+                $this->em->persist($fresh->appendScheduledStop($city, $arrival, $departure));
             });
         }, 'Vérifiez la ville, l’ordre des horaires et le décalage de l’heure marocaine.', 'Format ISO à la minute : AAAA-MM-JJTHH:MM±HH:MM. Pas d’arrivée au premier arrêt, pas de départ à l’arrêt final.');
     }
