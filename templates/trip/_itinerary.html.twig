@@ -1,0 +1,10 @@
+<ol>
+{% for stop in trip.stops %}
+    <li><strong>{{ stop.city.name }}</strong>
+        {% if stop.scheduledArrivalAt %} · Arrivée {{ stop.scheduledArrivalAt|date('d/m/Y H:i', 'Africa/Casablanca') }}{% endif %}
+        {% if stop.scheduledDepartureAt %} · Départ {{ stop.scheduledDepartureAt|date('d/m/Y H:i', 'Africa/Casablanca') }}{% endif %}
+    </li>
+{% else %}
+    <li>Aucune étape.</li>
+{% endfor %}
+</ol>

@@ -8,6 +8,7 @@ use App\Entity\Booking;
 use App\Entity\User;
 use App\Enum\BookingStatus;
 use App\Exception\InconsistentTripData;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -62,6 +63,35 @@ final class BookingRepository extends ServiceEntityRepository
             }
             yield ['from' => (int) $row['first_pos'], 'to' => (int) $row['last_pos'], 'seats' => $seats];
         }
+    }
+
+    /** @param list<int> $ids
+     * @return array<int, list<array{from: int, to: int, seats: int}>>
+     */
+    public function confirmedIntervalsForTrips(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $rows = $this->getEntityManager()->getConnection()->iterateAssociative(
+            'SELECT b.trip_id, a.trip_id AS from_trip, z.trip_id AS to_trip, a.position AS from_pos,
+                    z.position AS to_pos, SUM(b.seat_count) AS seats
+             FROM booking b JOIN trip_stop a ON a.id = b.boarding_stop_id JOIN trip_stop z ON z.id = b.alighting_stop_id
+             WHERE b.trip_id IN (?) AND b.status = ?
+             GROUP BY b.trip_id, a.trip_id, z.trip_id, a.position, z.position',
+            [$ids, BookingStatus::CONFIRMED->value],
+            [ArrayParameterType::INTEGER, \Doctrine\DBAL\ParameterType::STRING],
+        );
+        $intervals = [];
+        foreach ($rows as $row) {
+            $seats = filter_var($row['seats'], FILTER_VALIDATE_INT);
+            if ($row['trip_id'] !== $row['from_trip'] || $row['trip_id'] !== $row['to_trip'] || $seats === false) {
+                throw new InconsistentTripData('A confirmed booking has inconsistent references or quantity.');
+            }
+            $intervals[$row['trip_id']][] = ['from' => (int) $row['from_pos'], 'to' => (int) $row['to_pos'], 'seats' => $seats];
+        }
+
+        return $intervals;
     }
 
     /** @return list<Booking> */

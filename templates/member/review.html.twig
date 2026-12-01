@@ -1,0 +1,11 @@
+{% extends 'public.html.twig' %}
+{% block content %}
+    <section class="panel">
+        <h1>Laisser un avis</h1>
+        <p>{{ trip.origin }} → {{ trip.destination }}. Votre avis sera public sur le profil de l’autre participant.</p>
+        {{ form_start(form) }}
+        {{ form_widget(form) }}
+        <button type="submit">Publier mon avis</button>
+        {{ form_end(form) }}
+    </section>
+{% endblock %}

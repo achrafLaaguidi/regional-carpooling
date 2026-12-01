@@ -1,0 +1,4 @@
+{% macro trip(status) %}{{ {draft: 'Brouillon', published: 'Publié', in_progress: 'En cours', completed: 'Terminé', cancelled: 'Annulé'}[status]|default(status) }}{% endmacro %}
+{% macro booking(status) %}{{ {pending: 'En attente', confirmed: 'Confirmée', completed: 'Terminée', cancelled: 'Annulée'}[status]|default(status) }}{% endmacro %}
+{% macro payment(status) %}{{ {pending: 'En attente', paid: 'Payé', failed: 'Refusé', refunded: 'Remboursé', partially_refunded: 'Partiellement remboursé'}[status]|default('Aucun paiement') }}{% endmacro %}
+{% macro money(cents) %}{{ (cents / 100)|number_format(2, ',', ' ') }} MAD{% endmacro %}

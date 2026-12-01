@@ -4,9 +4,6 @@
 {% block content %}
     <section class="panel">
         <h1>Mon compte</h1>
-        {% for message in app.flashes('notice') %}
-            <p class="notice" role="status">{{ message }}</p>
-        {% endfor %}
         <p><strong>Adresse e-mail :</strong> {{ email }}</p>
         <h2>Modifier mon nom</h2>
         {{ form_start(form) }}

@@ -35,14 +35,11 @@ final class CancellationService
             if ($booking->getPassenger()->getId() !== $actorId) {
                 throw new BusinessRuleViolation(BusinessError::ACCESS_DENIED);
             }
-            if ($booking->getStatus() !== BookingStatus::CONFIRMED
-                || !in_array($trip->getStatus(), [TripStatus::PUBLISHED, TripStatus::IN_PROGRESS], true)
-            ) {
-                throw new BusinessRuleViolation(BusinessError::CANCELLATION_NOT_ALLOWED);
-            }
-
             $at = Time::utc($this->clock->now());
-            $refund = CancellationPolicy::passengerRefund($booking->getTotalPriceCents(), $booking->getBoardingStop()->getScheduledDepartureAt(), $at);
+            $refund = CancellationPolicy::refundForBooking(
+                $booking->getStatus(), $trip->getStatus(), $booking->getTotalPriceCents(),
+                $booking->getBoardingStop()->getScheduledDepartureAt(), $at,
+            );
             $payment = $this->payments->refundable($booking, $this->payments->forBookings([$booking])[$bookingId] ?? null)
                 ?? throw new InconsistentTripData('Confirmed booking has no refundable payment record.');
             $this->cancelBooking($booking, $reason, $at);

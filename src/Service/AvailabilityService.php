@@ -29,6 +29,22 @@ final class AvailabilityService
         return min($this->residual($portion, $portion->start(), $portion->end()));
     }
 
+    /** @param array<int, TripPortion> $portions @return array<int, int> */
+    public function remainingForTrips(array $portions): array
+    {
+        $intervals = $this->bookings->confirmedIntervalsForTrips(array_keys($portions));
+        $remaining = [];
+        $now = Time::utc($this->clock->now());
+        foreach ($portions as $id => $portion) {
+            $departure = $portion->boarding->getScheduledDepartureAt();
+            $remaining[$id] = $portion->trip()->getStatus() !== TripStatus::PUBLISHED || $departure === null || $departure <= $now
+                ? 0
+                : min(Capacity::remaining($portion->trip()->getSeatCapacity(), $portion->start(), $portion->end(), $intervals[$id] ?? []));
+        }
+
+        return $remaining;
+    }
+
     /** Called while holding the Trip write lock; refuse overcapacity anywhere on the itinerary. */
     public function forConfirmation(TripPortion $portion): int
     {

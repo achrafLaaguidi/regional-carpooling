@@ -4,9 +4,6 @@
 {% block content %}
     <section class="panel">
         <h1>Se connecter</h1>
-        {% for message in app.flashes('notice') %}
-            <p class="notice" role="status">{{ message }}</p>
-        {% endfor %}
         {% if failed %}
             <p class="notice" role="alert">Connexion impossible. Vérifiez vos identifiants ou réessayez plus tard.</p>
         {% endif %}

@@ -1,0 +1,25 @@
+{% extends 'public.html.twig' %}
+{% block title %}Rechercher un trajet — Covoiturage régional{% endblock %}
+{% block content %}
+    <h1>Rechercher un trajet</h1>
+    <section class="panel">{{ include('trip/_search_form.html.twig') }}</section>
+    {% if results is not null %}
+        <h2>Trajets disponibles</h2>
+        {% for item in results.items %}
+            {% set boarding = item.portion.boarding %}
+            {% set alighting = item.portion.alighting %}
+            <article class="card">
+                <h3><a href="{{ path('app_trip_show', {id: item.trip.id, from: boarding.id, to: alighting.id, quantity: quantity}) }}">{{ boarding.city.name }} → {{ alighting.city.name }}</a></h3>
+                <p>{{ boarding.scheduledDepartureAt|date('d/m/Y H:i', 'Africa/Casablanca') }} → {{ alighting.scheduledArrivalAt|date('d/m/Y H:i', 'Africa/Casablanca') }} (heure du Maroc)</p>
+                <p>Conducteur : {{ item.trip.driver }} · Véhicule : {{ item.trip.vehicle.brand }} {{ item.trip.vehicle.model }}</p>
+                <p>{{ item.trip.stops|map(stop => stop.city.name)|join(' → ') }}</p>
+                <p>{{ item.available }} place(s) · {{ (item.price.totalPriceCents / 100)|number_format(2, ',', ' ') }} MAD pour {{ quantity }} place(s)</p>
+            </article>
+        {% else %}
+            <p>Aucun trajet ne correspond à cette recherche.</p>
+        {% endfor %}
+        {% if results.next %}
+            <a rel="next" href="{{ path('app_trip_search', {trip_search: app.request.query.all('trip_search'), after: results.next[0], afterId: results.next[1]}) }}">Page suivante</a>
+        {% endif %}
+    {% endif %}
+{% endblock %}

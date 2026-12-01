@@ -9,8 +9,10 @@
         <nav class="site-width" aria-label="Navigation principale">
             <a class="site-name" href="{{ path('app_home') }}">Covoiturage régional</a>
             <div class="site-links">
+                <a href="{{ path('app_trip_search') }}">Rechercher</a>
                 {% if app.user %}
                     <a href="{{ path('app_account') }}">Mon compte</a>
+                    <a href="{{ path('app_passenger') }}">Mes réservations</a>
                     {% if is_granted('ROLE_ADMIN') %}
                         <a href="{{ path('admin_dashboard') }}">Administration</a>
                     {% endif %}
@@ -26,6 +28,12 @@
         </nav>
     </header>
     <main class="site-width">
+        {% for message in app.flashes('notice') %}
+            <p class="notice" role="status">{{ message }}</p>
+        {% endfor %}
+        {% for message in app.flashes('error') %}
+            <p class="notice" role="alert">{{ message }}</p>
+        {% endfor %}
         {% block content %}{% endblock %}
     </main>
 {% endblock %}

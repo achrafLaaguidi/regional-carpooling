@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controller;
+
+use App\Form\TripSearchType;
+use App\Service\TripSearch;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\Form\FormError;
+use Symfony\Component\HttpFoundation\{Request, Response};
+use Symfony\Component\Routing\Attribute\Route;
+
+final class TripSearchController extends AbstractController
+{
+    #[Route('/trajets', name: 'app_trip_search', methods: ['GET'])]
+    public function __invoke(Request $request, TripSearch $search): Response
+    {
+        $form = $this->createForm(TripSearchType::class, options: ['action' => $this->generateUrl('app_trip_search')])->handleRequest($request);
+        $results = null;
+        $seats = 1;
+        if ($form->isSubmitted() && $form->isValid()) {
+            $data = $form->getData();
+            if ($data['origin']->getId() === $data['destination']->getId()) {
+                $form->get('destination')->addError(new FormError('Choisissez deux villes différentes.'));
+            } else {
+                $after = $request->query->getString('after');
+                $id = $request->query->getInt('afterId');
+                $cursor = $id > 0 && preg_match('/\A\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\z/', $after) ? [$after, $id] : null;
+                $seats = $data['seats'] ?? 1;
+                $results = $search->search($data['origin']->getId(), $data['destination']->getId(), $data['date'], $seats, $cursor);
+            }
+        }
+
+        return $this->render('trip/search.html.twig', ['form' => $form, 'results' => $results, 'quantity' => $seats]);
+    }
+}

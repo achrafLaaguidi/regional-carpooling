@@ -1,0 +1,16 @@
+{% extends 'public.html.twig' %}
+{% import 'trip/_labels.html.twig' as label %}
+{% block content %}
+    <h1>Mes réservations</h1>
+    <p><a href="{{ path('app_passenger') }}">À venir ou en cours</a> · <a href="{{ path('app_passenger', {view: 'history'}) }}">Historique</a></p>
+    <h2>{{ history ? 'Historique' : 'À venir ou en cours' }}</h2>
+    {% for booking in bookings %}
+        <article class="card">
+            <h3><a href="{{ path('app_passenger_booking', {id: booking.id}) }}">{{ booking.origin }} → {{ booking.destination }}</a></h3>
+            <p>{{ booking.departure|date('d/m/Y H:i', 'Africa/Casablanca') }} · {{ booking.seat_count }} place(s) · {{ label.booking(booking.status) }} · {{ label.money(booking.total_price_cents) }}</p>
+        </article>
+    {% else %}<p>Aucune réservation dans cette liste.</p>{% endfor %}
+    {% set args = {view: history ? 'history' : 'current'} %}
+    {% if page > 1 %}<a href="{{ path('app_passenger', args|merge({page: page - 1})) }}">Page précédente</a>{% endif %}
+    {% if next %}<a href="{{ path('app_passenger', args|merge({page: page + 1})) }}">Page suivante</a>{% endif %}
+{% endblock %}

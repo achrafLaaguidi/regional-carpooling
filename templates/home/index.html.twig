@@ -3,5 +3,9 @@
 {% block content %}
     <h1>Plateforme de covoiturage régional</h1>
     <p>Un projet pour mettre en relation conducteurs et passagers entre les villes du Maroc.</p>
-    <p>Un même compte permet de voyager comme conducteur ou passager. La recherche et la réservation restent en préparation.</p>
+    <p>Un même compte permet de voyager comme conducteur ou passager.</p>
+    <section class="panel">
+        <h2>Trouver un trajet</h2>
+        {{ include('trip/_search_form.html.twig') }}
+    </section>
 {% endblock %}

@@ -22,3 +22,7 @@ button { margin-top: 1rem; padding: .55rem .95rem; background: #075e48; color: #
 :focus-visible { outline: 3px solid #865900; outline-offset: 3px; }
 .notice { padding: .65rem .85rem; background: #f0f5f1; border-inline-start: .25rem solid #075e48; }
 [role="alert"], .panel form li { color: #8a241a; }
+.card { margin-block: 1rem; padding: 1rem; background: #fff; border: 1px solid #d5dfda; border-radius: .55rem; }
+select, textarea { box-sizing: border-box; width: 100%; padding: .55rem; font: inherit; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.actions form { display: inline; }

@@ -1,0 +1,12 @@
+{% extends 'public.html.twig' %}
+{% block content %}
+    <h1>Réservation non confirmée</h1>
+    <p role="alert">{{ message }}</p>
+    {% if retry|default(null) %}
+        {{ form_start(retry) }}
+            {{ form_widget(retry) }}
+            <button type="submit">Réessayer la même demande</button>
+        {{ form_end(retry) }}
+    {% endif %}
+    <p><a href="{{ path('app_trip_show', {id: id}) }}">Revenir au trajet</a> · <a href="{{ path('app_trip_search') }}">Rechercher un trajet</a></p>
+{% endblock %}

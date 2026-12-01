@@ -39,7 +39,7 @@ final class RegistrationType extends AbstractType
                 'type' => PasswordType::class,
                 'invalid_message' => 'Les deux mots de passe doivent être identiques.',
                 'options' => ['attr' => ['autocomplete' => 'new-password']],
-                'first_options' => ['label' => 'Mot de passe', 'help' => 'Au moins 15 caractères, dans la limite de 72 octets.'],
+                'first_options' => ['label' => 'Mot de passe', 'help' => 'Au moins 15 caractères.'],
                 'second_options' => ['label' => 'Confirmez le mot de passe'],
                 'constraints' => [
                     new Assert\NotBlank(message: 'Saisissez un mot de passe.'),

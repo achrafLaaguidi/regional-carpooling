@@ -1,0 +1,37 @@
+{% extends 'public.html.twig' %}
+{% block title %}Détail du trajet — Covoiturage régional{% endblock %}
+{% block content %}
+    <h1>Détail du trajet</h1>
+    <p>Conducteur : <a href="{{ path('app_member_show', {id: trip.driver.id}) }}">{{ trip.driver }}</a>
+        {% if rating.count %} · {{ rating.average|number_format(1, ',', ' ') }}/5 ({{ rating.count }} avis){% else %} · Aucun avis{% endif %}
+    </p>
+    <p>Véhicule : {{ trip.vehicle.brand }} {{ trip.vehicle.model }} · {{ trip.vehicle.color }}</p>
+    <h2>Itinéraire</h2>
+    {{ include('trip/_itinerary.html.twig') }}
+    <section class="panel">
+        <h2>Votre portion</h2>
+        <form action="{{ path('app_trip_show', {id: trip.id}) }}" method="get">
+            <label for="from">Embarquement</label>
+            <select id="from" name="from">{% for stop in trip.stops|slice(0, -1) %}<option value="{{ stop.id }}"{% if stop.id == from %} selected{% endif %}>{{ stop.city.name }}</option>{% endfor %}</select>
+            <label for="to">Débarquement</label>
+            <select id="to" name="to">{% for stop in trip.stops|slice(1) %}<option value="{{ stop.id }}"{% if stop.id == to %} selected{% endif %}>{{ stop.city.name }}</option>{% endfor %}</select>
+            <label for="quantity">Places</label><input id="quantity" type="number" name="quantity" min="1" max="{{ trip.seatCapacity }}" value="{{ quantity }}">
+            <button type="submit">Calculer le prix</button>
+        </form>
+        {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+        {% if price %}
+            <p>{{ available }} place(s) disponible(s) · <strong>{{ (price.totalPriceCents / 100)|number_format(2, ',', ' ') }} MAD</strong> pour {{ quantity }} place(s).</p>
+        {% endif %}
+        {% if bookingForm %}
+            <p>Paiement simulé. Aucun débit réel.</p>
+            {{ form_start(bookingForm, {attr: {'data-booking-request': ''}}) }}
+                {{ form_widget(bookingForm) }}
+                <button type="submit" disabled>Confirmer la réservation</button>
+            {{ form_end(bookingForm) }}
+            <noscript>JavaScript est nécessaire pour créer un identifiant de réservation unique.</noscript>
+            <script src="{{ asset('styles/booking.js') }}" defer></script>
+        {% elseif not app.user %}
+            <p><a href="{{ path('app_login') }}">Connectez-vous</a> pour réserver un trajet ouvert.</p>
+        {% endif %}
+    </section>
+{% endblock %}
