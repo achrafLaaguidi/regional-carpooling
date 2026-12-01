@@ -1,6 +1,8 @@
 {% extends 'base.html.twig' %}
 {% block title %}Géocoder une ville — Administration{% endblock %}
+{% block stylesheets %}<link rel="stylesheet" href="{{ asset('styles/admin.css') }}">{% endblock %}
 {% block body %}
+<div class="admin-standalone">
 <main>
     <h1>Géocoder {{ city.name }}</h1>
     {% if error %}<p role="alert">{{ error }}</p>{% endif %}
@@ -17,4 +19,5 @@
     <p>Données © <a href="https://www.openstreetmap.org/copyright">contributeurs OpenStreetMap</a> · <a href="https://operations.osmfoundation.org/policies/nominatim/">Politique Nominatim</a></p>
     <p><a href="{{ path('admin_manage_city', {id: city.id}) }}">Revenir à la ville</a></p>
 </main>
+</div>
 {% endblock %}
