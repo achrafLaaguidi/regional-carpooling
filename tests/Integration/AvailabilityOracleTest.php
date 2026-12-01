@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Integration;
 
 use App\Domain\TripPortion;
-use App\Entity\{Booking, Trip, TripStop, User};
+use App\Entity\{Booking, Payment, Trip, TripStop, User};
 use App\Tests\Support\CapacityOracle;
 use Random\Engine\Mt19937;
 use Random\Randomizer;
@@ -39,6 +39,9 @@ final class AvailabilityOracleTest extends CommittedBusinessTestCase
                         'ORACLE-'.strtoupper(bin2hex(random_bytes(10))), $now,
                     );
                     if ($status === 'confirmed') {
+                        $payment = new Payment($booking, 'SIM-ORACLE-'.strtoupper(bin2hex(random_bytes(8))), $now);
+                        $payment->markPaid($now);
+                        $this->em->persist($payment);
                         $booking->confirm($now);
                     } elseif ($status === 'cancelled') {
                         $booking->cancel('Fixture en attente annulée', $now);
