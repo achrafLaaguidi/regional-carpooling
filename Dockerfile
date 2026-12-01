@@ -17,7 +17,7 @@ RUN --mount=type=cache,target=/root/.npm npm ci --ignore-scripts --no-fund --no-
 COPY assets assets
 COPY templates templates
 COPY public/styles public/styles
-RUN npm run build && npm run check:css
+RUN npm run build && npm run check:css && node --test assets/navigation.test.mjs
 
 FROM php-base AS build
 WORKDIR /app
