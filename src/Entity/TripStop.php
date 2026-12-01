@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use App\Domain\Time;
+use App\Enum\TripStatus;
 use DateTimeImmutable;
 use Doctrine\ORM\Mapping as ORM;
 
@@ -58,6 +59,31 @@ class TripStop
         $this->scheduledDepartureAt = $departure;
     }
 
+    public function rescheduleDraft(?DateTimeImmutable $arrival, ?DateTimeImmutable $departure): void
+    {
+        if ($this->trip->getStatus() !== TripStatus::DRAFT || $this->trip->getItineraryLockedAt() !== null) {
+            throw new \DomainException('Only an unlocked draft stop can be rescheduled.');
+        }
+        $arrival = $arrival === null ? null : Time::utc($arrival);
+        $departure = $departure === null ? null : Time::utc($departure);
+        $stops = $this->trip->getStops();
+        $position = $this->position;
+        $previousDeparture = ($stops[$position - 1] ?? null)?->getScheduledDepartureAt();
+        $next = $stops[$position + 1] ?? null;
+        $nextArrival = $next?->getScheduledArrivalAt();
+        if (($stops[$position] ?? null) !== $this
+            || ($position === 0 && ($arrival !== null || $departure === null))
+            || ($position > 0 && ($arrival === null || $previousDeparture === null || $arrival <= $previousDeparture))
+            || ($departure !== null && $arrival !== null && $departure < $arrival)
+            || ($next !== null && ($departure === null || $nextArrival === null || $departure >= $nextArrival))
+        ) {
+            throw new \InvalidArgumentException('Stop schedule conflicts with neighboring stops.');
+        }
+
+        $this->scheduledArrivalAt = $arrival;
+        $this->scheduledDepartureAt = $departure;
+    }
+
     public function getId(): ?int
     {
         return $this->id;
@@ -86,5 +112,10 @@ class TripStop
     public function getScheduledDepartureAt(): ?DateTimeImmutable
     {
         return $this->scheduledDepartureAt;
+    }
+
+    public function __toString(): string
+    {
+        return 'Étape '.($this->position + 1).' (#'.$this->id.')';
     }
 }

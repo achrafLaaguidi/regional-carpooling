@@ -1,0 +1,17 @@
+{% extends '@EasyAdmin/page/content.html.twig' %}
+{% block content_title %}Tableau de bord{% endblock %}
+{% block main %}
+    <p>Vue d’ensemble du référentiel, des trajets et de leur historique.</p>
+    <dl class="row g-3" id="admin-metrics">
+        {% for label, value in metrics %}
+            <div class="col-12 col-sm-6 col-xl-3">
+                <div class="card h-100"><div class="card-body">
+                    <dt>{{ label }}</dt><dd class="fs-3 mb-0">{{ value }}</dd>
+                </div></div>
+            </div>
+        {% endfor %}
+    </dl>
+    <p><a href="{{ path('admin_dashboard_trip_index') }}">Consulter les trajets</a>
+        · <a href="{{ path('admin_dashboard_booking_index') }}">Consulter les réservations</a></p>
+    {% include 'admin/_logout_form.html.twig' %}
+{% endblock %}

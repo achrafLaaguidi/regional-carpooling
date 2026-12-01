@@ -1,0 +1,13 @@
+{% extends 'base.html.twig' %}
+{% block title %}{{ title }} — Administration{% endblock %}
+{% block body %}
+    <main>
+        <p><a href="{{ path('admin_dashboard') }}">Administration</a> · <a href="{{ path(list_route) }}">Retour à la liste</a></p>
+        <h1>{{ title }}</h1>
+        {% if help %}<p>{{ help }}</p>{% endif %}
+        {{ form_start(form) }}
+            {{ form_widget(form) }}
+            <button type="submit">{{ submit }}</button>
+        {{ form_end(form) }}
+    </main>
+{% endblock %}

@@ -221,4 +221,9 @@ class Booking
     {
         return $this->cancellationReason;
     }
+
+    public function __toString(): string
+    {
+        return $this->reference;
+    }
 }

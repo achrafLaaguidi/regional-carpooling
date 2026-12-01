@@ -49,24 +49,32 @@ class Vehicle
         int $passengerCapacity,
         DateTimeImmutable $createdAt,
     ) {
-        $brand = trim($brand);
-        $model = trim($model);
-        $color = trim($color);
         $registrationNumber = strtoupper(preg_replace('/[\s-]+/', '', $registrationNumber) ?? '');
-        if ($brand === '' || $model === '' || $color === '' || mb_strlen($brand) > 80
-            || mb_strlen($model) > 80 || mb_strlen($color) > 40
-            || !preg_match('/^[A-Z0-9]{1,24}\z/', $registrationNumber)
+        if (!preg_match('/^[A-Z0-9]{1,24}\z/', $registrationNumber)
             || $passengerCapacity < 1 || $passengerCapacity > 2_147_483_647
         ) {
             throw new \InvalidArgumentException('Invalid vehicle details or capacity.');
         }
         $this->owner = $owner;
-        $this->brand = $brand;
-        $this->model = $model;
-        $this->color = $color;
+        $this->describe($brand, $model, $color);
         $this->registrationNumber = $registrationNumber;
         $this->passengerCapacity = $passengerCapacity;
         $this->createdAt = Time::utc($createdAt);
+    }
+
+    public function describe(string $brand, string $model, string $color): void
+    {
+        $brand = trim($brand);
+        $model = trim($model);
+        $color = trim($color);
+        if ($brand === '' || $model === '' || $color === '' || mb_strlen($brand) > 80
+            || mb_strlen($model) > 80 || mb_strlen($color) > 40
+        ) {
+            throw new \InvalidArgumentException('Invalid vehicle details.');
+        }
+        $this->brand = $brand;
+        $this->model = $model;
+        $this->color = $color;
     }
 
     public function getId(): ?int
@@ -107,5 +115,10 @@ class Vehicle
     public function getCreatedAt(): DateTimeImmutable
     {
         return $this->createdAt;
+    }
+
+    public function __toString(): string
+    {
+        return $this->brand.' '.$this->model.' #'.$this->id;
     }
 }

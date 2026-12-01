@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use App\Domain\Money;
+use App\Enum\TripStatus;
 use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity]
@@ -45,6 +46,20 @@ class TripSegment
         $this->trip = $trip;
         $this->fromStop = $from;
         $this->toStop = $to;
+        $this->priceCents = $priceCents;
+        $this->distanceMeters = $distanceMeters;
+    }
+
+    public function reviseDraftPricing(int $priceCents, ?int $distanceMeters): void
+    {
+        if ($this->trip->getStatus() !== TripStatus::DRAFT || $this->trip->getItineraryLockedAt() !== null) {
+            throw new \DomainException('Only an unlocked draft segment can be revised.');
+        }
+        Money::ensureValid($priceCents);
+        if ($distanceMeters !== null && ($distanceMeters < 1 || $distanceMeters > 2_147_483_647)) {
+            throw new \InvalidArgumentException('Invalid distance in meters.');
+        }
+
         $this->priceCents = $priceCents;
         $this->distanceMeters = $distanceMeters;
     }

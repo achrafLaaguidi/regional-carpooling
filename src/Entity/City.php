@@ -35,6 +35,16 @@ class City
         if ($name === '' || mb_strlen($name) > 100 || !preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*\z/', $slug) || strlen($slug) > 100) {
             throw new \InvalidArgumentException('Invalid city name or slug.');
         }
+        $this->slug = $slug;
+        $this->reviseDetails($name, $latitude, $longitude);
+    }
+
+    public function reviseDetails(string $name, ?string $latitude, ?string $longitude): void
+    {
+        $name = trim($name);
+        if ($name === '' || mb_strlen($name) > 100) {
+            throw new \InvalidArgumentException('Invalid city name.');
+        }
         if (($latitude === null) !== ($longitude === null)) {
             throw new \InvalidArgumentException('Coordinates must be provided together.');
         }
@@ -44,7 +54,6 @@ class City
         }
 
         $this->name = $name;
-        $this->slug = $slug;
         $this->latitude = $latitude;
         $this->longitude = $longitude;
     }
@@ -79,5 +88,10 @@ class City
     public function getLongitude(): ?string
     {
         return $this->longitude;
+    }
+
+    public function __toString(): string
+    {
+        return $this->name;
     }
 }

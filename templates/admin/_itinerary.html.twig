@@ -1,0 +1,16 @@
+{% set route = entity.instance %}
+<ol>
+    {% for stop in route.stops %}
+        <li>{{ stop.city.name }}
+            {% if stop.scheduledArrivalAt %} · Arrivée {{ stop.scheduledArrivalAt|date('d/m/Y H:i', 'Africa/Casablanca') }}{% endif %}
+            {% if stop.scheduledDepartureAt %} · Départ {{ stop.scheduledDepartureAt|date('d/m/Y H:i', 'Africa/Casablanca') }}{% endif %}
+        </li>
+    {% else %}<li>Aucune étape pour ce brouillon.</li>{% endfor %}
+</ol>
+<ul>
+    {% for segment in route.segments|sort((a, b) => a.fromStop.position <=> b.fromStop.position) %}
+        <li>{{ segment.fromStop.city.name }} → {{ segment.toStop.city.name }} :
+            {{ (segment.priceCents // 100) ~ ',' ~ ('%02d'|format(segment.priceCents % 100)) }} MAD</li>
+    {% endfor %}
+</ul>
+<a href="{{ path('admin_dashboard_booking_index', {filters: {trip: {comparison: '=', value: route.id}}}) }}">Réservations de ce trajet</a>

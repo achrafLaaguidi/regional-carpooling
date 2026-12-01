@@ -79,6 +79,33 @@ class Trip
         $this->segments = new ArrayCollection();
     }
 
+    public function reviseDraftCapacity(int $capacity, DateTimeImmutable $at): void
+    {
+        $this->requireDraft();
+        $at = Time::utc($at);
+        if ($capacity < 1 || $capacity > $this->vehicle->getPassengerCapacity() || $at < $this->updatedAt) {
+            throw new \InvalidArgumentException('Invalid capacity or update time.');
+        }
+        $this->seatCapacity = $capacity;
+        $this->updatedAt = $at;
+    }
+
+    public function appendScheduledStop(City $city, ?DateTimeImmutable $arrival, ?DateTimeImmutable $departure): TripStop
+    {
+        $this->requireDraft();
+        $arrival = $arrival === null ? null : Time::utc($arrival);
+        $departure = $departure === null ? null : Time::utc($departure);
+        $last = $this->stops->last();
+        $previousDeparture = $last === false ? null : $last->getScheduledDepartureAt();
+        if (($last === false && ($arrival !== null || $departure === null))
+            || ($last !== false && ($previousDeparture === null || $arrival === null || $arrival <= $previousDeparture))
+        ) {
+            throw new \InvalidArgumentException('Schedule does not extend the draft itinerary.');
+        }
+
+        return $this->addStop($city, $arrival, $departure);
+    }
+
     public function addStop(City $city, ?DateTimeImmutable $arrival, ?DateTimeImmutable $departure): TripStop
     {
         $this->requireDraft();
@@ -296,5 +323,10 @@ class Trip
     public function getItineraryLockedAt(): ?DateTimeImmutable
     {
         return $this->itineraryLockedAt;
+    }
+
+    public function __toString(): string
+    {
+        return 'Trajet #'.$this->id;
     }
 }
