@@ -150,3 +150,41 @@ des réponses justifiées sans imposer les réponses ou seuils ci-dessous.
 - **Justification :** permissions de base distinctes, compatibilité et peu d'infrastructure.
 - **Conséquences :** les essais DB nécessitent le provisionnement local ; pas de configuration de livraison.
 - **Implémentation :** P2.
+
+## Phase 3 — Administration
+
+### ADR-017 — EasyAdmin et périmètre du back-office
+- **Date :** 1er décembre 2026. **Statut :** implémentée.
+- **Contexte :** terminer le niveau 1 sans anticiper les workflows métier.
+- **Décision :** EasyAdmin 5.10.4, routes dédiées, interface française, listes et détails pour neuf entités ; préparation et édition contrôlées des brouillons.
+- **Alternatives envisagées :** CRUD générique en écriture ou back-office entièrement sur mesure.
+- **Justification :** réutiliser la pagination, les filtres et la présentation sans confier les invariants à l’éditeur générique.
+- **Conséquences :** actions génériques d’écriture et autocomplétion désactivées ; pas d’interface publique nouvelle.
+- **Implémentation :** phase 3.
+
+### ADR-018 — Identité, session et provisionnement administrateur
+- **Date :** 1er décembre 2026. **Statut :** implémentée.
+- **Contexte :** protéger les routes d’administration avant l’authentification publique de phase 6.
+- **Décision :** réutiliser User et son e-mail normalisé ; pare-feu stateful limité à /admin, contrôle ROLE_ADMIN sur la route et le contrôleur, sessions migrées à la connexion, CSRF et limitation des tentatives ; création interactive par CLI.
+- **Alternatives envisagées :** table administrateur séparée, comptes en mémoire, mot de passe fixe dans des fixtures.
+- **Justification :** aucun nouveau schéma, aucun identifiant partagé, aucun changement de privilège par formulaire.
+- **Conséquences :** un compte existant n’est jamais promu ; les redirections de connexion sont locales ; pas de récupération de mot de passe à ce stade.
+- **Implémentation :** phase 3 ; authentification publique différée.
+
+### ADR-019 — Écritures explicites et historique protégé
+- **Date :** 1er décembre 2026. **Statut :** implémentée.
+- **Contexte :** un formulaire lié directement à Doctrine peut modifier un objet avant un contrôle de persistance.
+- **Décision :** formulaires sur données indépendantes et champs explicitement autorisés, méthodes du domaine après validation, verrou d’écriture sur Trip et relecture en READ COMMITTED avant toute modification d’un brouillon existant.
+- **Alternatives envisagées :** cacher les boutons d’édition, autoriser tout CRUD, verrou basé uniquement sur l’objet déjà hydraté.
+- **Justification :** les contrôles restent exécutés par URL directe et en cas de mise à jour concurrente ; les instantanés financiers ne changent pas.
+- **Conséquences :** réservations, paiements et avis en lecture seule ; suppression réservée aux villes et véhicules sans référence, avec FK restrictive ; pas de suppression d’étape ou de segment ni de changement de propriétaire de véhicule.
+- **Implémentation :** phase 3 ; services transactionnels de réservation et transitions métier en phase 4.
+
+### ADR-020 — Clarification d’annulation reportée
+- **Date :** 1er décembre 2026. **Statut :** à clarifier en phase 4.
+- **Contexte :** le départ initial et l’embarquement d’un passager à une étape intermédiaire peuvent être séparés de plusieurs heures.
+- **Décision :** ne pas modifier ADR-013 en phase 3. Confirmer avant l’implémentation si l’exclusion après départ du trajet doit rester absolue lorsque le passager n’a pas encore embarqué.
+- **Alternatives envisagées :** retenir le départ initial comme limite absolue ou autoriser l’annulation jusqu’à l’embarquement individuel.
+- **Justification :** ces interprétations ont des effets différents sur les remboursements et la réallocation des places.
+- **Conséquences :** aucun bouton d’annulation ni remboursement administratif ajouté.
+- **Implémentation :** clarification et tests à planifier en phase 4.

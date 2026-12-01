@@ -30,6 +30,9 @@ phase 2 n'autorisent pas à anticiper le back-office ou les workflows.
   développement ou de production.
 - Vérifier l'identité du compte et du schéma de test avant toute écriture.
   Charger les fixtures uniquement sur un schéma métier vide, avec `--append`.
+- Ne pas activer une écriture EasyAdmin générique ou une action qui
+  contourne le domaine. Préserver les formulaires explicites, le contrôle
+  côté serveur et la relecture verrouillée du trajet pour ses mutations.
 - Les migrations sont la source du schéma. Préserver les CHECK MySQL nommés,
   que Doctrine ne compare pas ; les vérifier par les métadonnées et des rejets SQL.
 - Ajouter les tests utiles et exécuter les validations pertinentes (PHPUnit,

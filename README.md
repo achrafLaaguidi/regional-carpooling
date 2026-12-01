@@ -10,17 +10,17 @@ réservations concurrentes.
 
 ## État du projet
 
-La **phase 2** livre les neuf entités du domaine, la migration MySQL,
-le jeu de données marocain et des tests SQL sur une base isolée. Les trois
-documents officiels Markdown ont été consultés localement ; les originaux
-ne sont pas publiés dans le dépôt.
+La **phase 3** livre le back-office sécurisé d’administration sur `/admin`,
+en plus du modèle MySQL et des données de démonstration. EasyAdmin **5.10.4**
+couvre les neuf entités. Les trois sources officielles Markdown ont été
+consultées localement ; les originaux ne sont pas publiés.
 
-| Niveau officiel | État |
+| Niveau officiel | État du projet |
 | --- | --- |
-| 1 — Modéliser | Partiellement terminé : schéma, migrations et données ; back-office à faire |
-| 2 — Faire respecter les règles | Modèle et contraintes locales prêts ; workflows et concurrence non implémentés |
-| 3 — En faire un produit | Non terminé : seule la page d'accueil est disponible |
-| 4 — S'ouvrir au monde | Non commencé : coordonnées et distances seulement modélisées |
+| 1 — Modéliser | Terminé côté implémentation : schéma, migration, données et gestion administrative des objets principaux |
+| 2 — Faire respecter les règles | Non terminé : intégrité locale et protection du brouillon ; workflows et concurrence sur les réservations différés |
+| 3 — En faire un produit | Non terminé : accueil public et administration ; comptes publics, recherche et tableaux de bord à faire |
+| 4 — S’ouvrir au monde | Non commencé : coordonnées et distances seulement modélisées |
 | 5 — Livrer | Non terminé : Compose MySQL de développement uniquement |
 
 ## Technologies
@@ -28,8 +28,8 @@ ne sont pas publiés dans le dépôt.
 - **Pile demandée :** PHP ≥ 8.2, Symfony 7.4, MySQL 8, Doctrine ORM et Migrations,
   Git et dépôt GitHub public.
 - **Dans le socle :** Twig, composants Symfony Form, Validator et Security,
-  PHPUnit et Symfony BrowserKit. Aucune authentification n'est configurée.
-- **Reportés :** Bootstrap 5, EasyAdmin, HttpClient, AssetMapper si utile, Docker
+  PHPUnit, Symfony BrowserKit et EasyAdmin ; authentification administrateur uniquement.
+- **Reportés :** Bootstrap pour le site public, HttpClient, AssetMapper si utile, Docker
   Compose pour le déploiement et GitHub Actions pour l'intégration continue.
 
 ## Installation locale
@@ -125,8 +125,36 @@ Le jeu fournit 8 villes, 8 comptes fictifs (`example.test`), 4 véhicules,
 capacité, un segment plein, une réservation complète, deux tailles de groupe,
 des remboursements total et partiel et des avis mutuels. Horaires relatifs au
 jour du chargement ; coordonnées et distances approximatives, non vérifiées
-par une API. Mots de passe aléatoires hachés avec Symfony, sans accès de
-démonstration à publier ni écran de connexion.
+par une API. Mots de passe aléatoires hachés avec Symfony ; ces comptes ne fournissent
+pas d’accès au back-office.
+
+## Administration
+
+Après migration (et chargement facultatif des fixtures), créer un compte
+administrateur dans un terminal interactif :
+
+```bash
+php bin/console app:admin:create admin@example.test
+```
+
+L’adresse est un exemple. Le mot de passe est saisi de façon masquée et
+n’est jamais passé en argument. Démarrer le serveur local puis ouvrir
+<http://127.0.0.1:8000/admin/login>. Dans le menu, cliquer sur **Déconnexion**
+puis confirmer. Aucun compte administrateur n’est fourni par les fixtures.
+
+| Objet | Liste/détail | Créer / modifier / supprimer |
+| --- | --- | --- |
+| Utilisateur | Oui | CLI seulement / prénom et nom / non |
+| Ville | Oui | Oui / nom et coordonnées / si inutilisée |
+| Véhicule | Oui | Oui / marque, modèle et couleur / si inutilisé |
+| Trajet | Oui | Brouillon / capacité du brouillon non verrouillé / non |
+| Étape | Oui | Ajout en fin du brouillon / horaires du brouillon / non |
+| Segment | Oui | Ajout entre arrêts adjacents / prix et distance du brouillon / non |
+| Réservation, paiement simulé, avis | Oui | Non / non / non |
+
+Voir le [guide d’administration](docs/ADMINISTRATION.md) pour la navigation,
+les champs protégés, les formats et le dépannage. Le back-office ne propose
+ni publication, ni annulation, ni remboursement.
 
 ## Lancement et tests
 
@@ -150,6 +178,9 @@ et le compte sont tous deux `regional_carpooling_test`. Le DSN par défaut
 est non connectable ; avec ce seul DSN, les tests MySQL sont ignorés avec
 un message explicite et le test d'accueil et les tests du modèle continuent.
 Après provisionnement, vérifier que toute la suite s'exécute sans test ignoré.
+Garder le schéma de test migré **vide** pour la suite administrative ;
+les tests y créent leurs données puis les retirent. Pour cibler
+le back-office : `php bin/phpunit tests/Functional/Admin`.
 
 ## Architecture et feuille de route
 
@@ -167,11 +198,10 @@ Après provisionnement, vérifier que toute la suite s'exécute sans test ignor�
 ### Limites et suite
 
 Le modèle ne fournit pas la confirmation transactionnelle, la recherche,
-l'authentification, les workflows d'annulation ou de dépôt d'avis, les API
-externes ni un déploiement complet. Le back-office EasyAdmin est le périmètre
-de la phase 3. Les tests de concurrence et les workflows métier relèvent
-de la phase 4 du projet ; ce sont des phases de travail distinctes des niveaux
-officiels EMC.
+l’authentification publique, les workflows d’annulation ou de dépôt d’avis,
+les API externes ni un déploiement complet. La phase 4 traitera les
+transactions et les workflows métier. L’administration ne se substitue pas
+à ces services ; ces phases de travail sont distinctes des niveaux EMC.
 
 La livraison devra conserver l'historique public et inclure une note
 conceptuelle d'une page en PDF. Le déploiement complet et `INSTALL.md`
