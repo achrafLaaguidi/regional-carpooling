@@ -55,7 +55,7 @@ abstract class CommittedBusinessTestCase extends KernelTestCase
                 $this->assertTestConnection($this->observer);
                 foreach (array_reverse($this->fixtures) as $fixture) {
                     $this->observer->transactional(function (Connection $db) use ($fixture): void {
-                        foreach (['review', 'payment'] as $table) {
+                        foreach (['booking_request', 'review', 'payment'] as $table) {
                             $db->executeStatement("DELETE FROM $table WHERE booking_id IN (SELECT id FROM booking WHERE trip_id = ?)", [$fixture['trip']]);
                         }
                         foreach (['booking', 'trip_segment', 'trip_stop'] as $table) {

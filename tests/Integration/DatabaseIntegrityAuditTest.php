@@ -18,7 +18,7 @@ final class DatabaseIntegrityAuditTest extends MySqlTestCase
             $anomalies[$invariant] = $this->db->fetchFirstColumn($query);
         }
         self::assertSame(array_fill_keys(array_keys(self::queries()), []), $anomalies);
-        self::assertSame(['CHECK' => 18, 'FOREIGN KEY' => 16, 'UNIQUE' => 11], $this->db->fetchAllKeyValue(
+        self::assertSame(['CHECK' => 18, 'FOREIGN KEY' => 18, 'UNIQUE' => 12], $this->db->fetchAllKeyValue(
             "SELECT constraint_type, COUNT(*) FROM information_schema.table_constraints
               WHERE table_schema = DATABASE() AND constraint_type IN ('CHECK', 'FOREIGN KEY', 'UNIQUE')
               GROUP BY constraint_type ORDER BY constraint_type",

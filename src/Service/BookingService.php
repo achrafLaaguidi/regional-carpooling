@@ -24,47 +24,57 @@ final class BookingService
     ) {
     }
 
-    public function reserve(int $actorId, int $tripId, int $boardingStopId, int $alightingStopId, int $quantity): Booking
+    public function reserve(int $actorId, int $tripId, int $boardingStopId, int $alightingStopId, int $quantity, ?string $operationId = null): Booking
     {
+        $reserve = function (Trip $trip) use ($actorId, $boardingStopId, $alightingStopId, $quantity): Booking {
+            $actor = $this->em->find(User::class, $actorId);
+            if ($actor === null || $trip->getDriver()->getId() === $actorId) {
+                throw new BusinessRuleViolation(BusinessError::ACCESS_DENIED);
+            }
+            $at = Time::utc($this->clock->now());
+            $departure = ($trip->getStops()[0] ?? null)?->getScheduledDepartureAt();
+            if ($trip->getStatus() !== TripStatus::PUBLISHED || $departure === null || $at >= $departure
+                || $quantity < 1 || $quantity > $trip->getSeatCapacity()
+            ) {
+                throw new BusinessRuleViolation(BusinessError::BOOKING_NOT_ALLOWED);
+            }
+
+            $portion = TripPortion::resolve($trip, $boardingStopId, $alightingStopId);
+            if ($portion->boarding->getScheduledDepartureAt() === null || $at >= $portion->boarding->getScheduledDepartureAt()) {
+                throw new BusinessRuleViolation(BusinessError::BOOKING_NOT_ALLOWED);
+            }
+            if ($quantity > $this->availability->forConfirmation($portion)) {
+                throw new BusinessRuleViolation(BusinessError::INSUFFICIENT_SEATS);
+            }
+            $price = $this->pricing->quote($portion, $quantity);
+            try {
+                $booking = new Booking(
+                    $trip, $actor, $portion->boarding, $portion->alighting, $quantity,
+                    'BK-'.strtoupper(bin2hex(random_bytes(14))), $at,
+                );
+            } catch (\InvalidArgumentException|\DomainException $exception) {
+                throw new BusinessRuleViolation(BusinessError::BOOKING_NOT_ALLOWED, $exception);
+            }
+            if ($booking->getUnitPriceCents() !== $price->unitPriceCents || $booking->getTotalPriceCents() !== $price->totalPriceCents) {
+                throw new InconsistentTripData('The booking snapshot does not match the validated price.');
+            }
+            $this->em->persist($booking);
+            $this->payments->pay($booking, $at);
+            $booking->confirm($at);
+
+            return $booking;
+        };
         try {
-            return $this->transactions->run($tripId, function (Trip $trip) use ($actorId, $boardingStopId, $alightingStopId, $quantity): Booking {
-                $actor = $this->em->find(User::class, $actorId);
-                if ($actor === null || $trip->getDriver()->getId() === $actorId) {
-                    throw new BusinessRuleViolation(BusinessError::ACCESS_DENIED);
-                }
-                $at = Time::utc($this->clock->now());
-                $departure = ($trip->getStops()[0] ?? null)?->getScheduledDepartureAt();
-                if ($trip->getStatus() !== TripStatus::PUBLISHED || $departure === null || $at >= $departure
-                    || $quantity < 1 || $quantity > $trip->getSeatCapacity()
-                ) {
-                    throw new BusinessRuleViolation(BusinessError::BOOKING_NOT_ALLOWED);
-                }
+            if ($operationId === null) {
+                return $this->transactions->run($tripId, $reserve);
+            }
+            $key = strtolower($operationId);
+            if (!preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/', $key)) {
+                throw new BusinessRuleViolation(BusinessError::INVALID_OPERATION_ID);
+            }
+            $fingerprint = hash('sha256', implode(':', ['v1', $tripId, $boardingStopId, $alightingStopId, $quantity]));
 
-                $portion = TripPortion::resolve($trip, $boardingStopId, $alightingStopId);
-                if ($portion->boarding->getScheduledDepartureAt() === null || $at >= $portion->boarding->getScheduledDepartureAt()) {
-                    throw new BusinessRuleViolation(BusinessError::BOOKING_NOT_ALLOWED);
-                }
-                if ($quantity > $this->availability->forConfirmation($portion)) {
-                    throw new BusinessRuleViolation(BusinessError::INSUFFICIENT_SEATS);
-                }
-                $price = $this->pricing->quote($portion, $quantity);
-                try {
-                    $booking = new Booking(
-                        $trip, $actor, $portion->boarding, $portion->alighting, $quantity,
-                        'BK-'.strtoupper(bin2hex(random_bytes(14))), $at,
-                    );
-                } catch (\InvalidArgumentException|\DomainException $exception) {
-                    throw new BusinessRuleViolation(BusinessError::BOOKING_NOT_ALLOWED, $exception);
-                }
-                if ($booking->getUnitPriceCents() !== $price->unitPriceCents || $booking->getTotalPriceCents() !== $price->totalPriceCents) {
-                    throw new InconsistentTripData('The booking snapshot does not match the validated price.');
-                }
-                $this->em->persist($booking);
-                $this->payments->pay($booking, $at);
-                $booking->confirm($at);
-
-                return $booking;
-            });
+            return $this->transactions->runForBookingRequest($actorId, $key, $fingerprint, $tripId, $reserve);
         } catch (UniqueConstraintViolationException $exception) {
             // In this workflow only newly generated booking/payment references can collide.
             throw new BusinessRuleViolation(BusinessError::TEMPORARY_CONFLICT, $exception);

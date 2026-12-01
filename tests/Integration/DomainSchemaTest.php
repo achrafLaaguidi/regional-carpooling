@@ -32,9 +32,9 @@ final class DomainSchemaTest extends MySqlTestCase
              WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME <> 'doctrine_migration_versions' ORDER BY TABLE_NAME",
         );
         self::assertSame(array_fill_keys([
-            'app_user', 'booking', 'city', 'payment', 'review', 'trip', 'trip_segment', 'trip_stop', 'vehicle',
+            'app_user', 'booking', 'booking_request', 'city', 'payment', 'review', 'trip', 'trip_segment', 'trip_stop', 'vehicle',
         ], 'InnoDB'), $tables);
-        self::assertSame(1, (int) $this->db->fetchOne('SELECT COUNT(*) FROM doctrine_migration_versions'));
+        self::assertSame(2, (int) $this->db->fetchOne('SELECT COUNT(*) FROM doctrine_migration_versions'));
         $checks = $this->db->fetchFirstColumn(
             "SELECT CONSTRAINT_NAME FROM information_schema.TABLE_CONSTRAINTS
              WHERE TABLE_SCHEMA = DATABASE() AND CONSTRAINT_TYPE = 'CHECK' AND ENFORCED = 'YES'
@@ -47,7 +47,7 @@ final class DomainSchemaTest extends MySqlTestCase
             'chk_trip_segment_value', 'chk_trip_status', 'chk_trip_stop_position', 'chk_trip_stop_schedule',
             'chk_trip_timestamps', 'chk_vehicle_capacity',
         ], $checks);
-        self::assertSame(16, (int) $this->db->fetchOne(
+        self::assertSame(18, (int) $this->db->fetchOne(
             "SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS
              WHERE CONSTRAINT_SCHEMA = DATABASE() AND DELETE_RULE IN ('RESTRICT', 'NO ACTION')",
         ));

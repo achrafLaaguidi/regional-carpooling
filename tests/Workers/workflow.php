@@ -108,6 +108,7 @@ try {
     try {
         match ($operation) {
             'book', 'deadlock_booking' => $result['id'] = $booking->reserve($actor, $tripId, ...array_slice($arguments, 0, 3))->getId(),
+            'book_request' => $result['id'] = $booking->reserve($actor, $tripId, ...$arguments)->getId(),
             'passenger' => $result['refund'] = $cancel->cancelPassengerBooking($actor, ...$arguments),
             'driver' => $cancel->cancelDriverTrip($actor, $tripId, ...$arguments),
             'publish', 'start', 'complete' => $lifecycle->{$operation}($actor, $tripId),

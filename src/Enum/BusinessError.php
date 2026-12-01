@@ -17,5 +17,7 @@ enum BusinessError: string
     case INVALID_TRIP_TRANSITION = 'invalid_trip_transition';
     case REVIEW_NOT_ALLOWED = 'review_not_allowed';
     case DUPLICATE_REVIEW = 'duplicate_review';
+    case INVALID_OPERATION_ID = 'invalid_operation_id';
+    case IDEMPOTENCY_CONFLICT = 'idempotency_conflict';
     case TEMPORARY_CONFLICT = 'temporary_conflict';
 }

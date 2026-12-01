@@ -16,7 +16,7 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
 abstract class AdminWebTestCase extends WebTestCase
 {
-    protected const TABLES = ['review', 'payment', 'booking', 'trip_segment', 'trip_stop', 'trip', 'vehicle', 'city', 'app_user'];
+    protected const TABLES = ['booking_request', 'review', 'payment', 'booking', 'trip_segment', 'trip_stop', 'trip', 'vehicle', 'city', 'app_user'];
     protected const TABLE_BY_PAGE = [
         'user' => 'app_user', 'city' => 'city', 'vehicle' => 'vehicle', 'trip' => 'trip',
         'trip_stop' => 'trip_stop', 'trip_segment' => 'trip_segment', 'booking' => 'booking',
