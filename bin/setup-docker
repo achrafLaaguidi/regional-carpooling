@@ -1,0 +1,47 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+umask 077
+
+demo=0
+case "${1:-}" in
+    '') ;;
+    --demo) demo=1 ;;
+    *) echo 'Usage : bin/setup-docker [--demo]' >&2; exit 2 ;;
+esac
+if [ "$#" -gt 1 ]; then
+    echo 'Usage : bin/setup-docker [--demo]' >&2
+    exit 2
+fi
+if [ -e .docker-local ]; then
+    if [ -f .docker-local/app.env ] && [ -f .docker-local/mysql.env ] && [ -f .docker-local/initialize.env ]; then
+        echo 'Configuration Compose existante : aucun secret changé.'
+        exit 0
+    fi
+    echo 'Configuration Compose incomplète : restaurez les fichiers privés avant de poursuivre.' >&2
+    exit 1
+fi
+command -v openssl >/dev/null || { echo 'OpenSSL est requis pour générer les secrets.' >&2; exit 1; }
+app_secret=$(openssl rand -hex 32)
+mysql_password=$(openssl rand -hex 24)
+root_password=$(openssl rand -hex 32)
+if [ "$demo" = 1 ]; then
+    name=regional_carpooling_demo
+    admin=$(openssl rand -hex 24)
+    driver=$(openssl rand -hex 24)
+    passenger=$(openssl rand -hex 24)
+else
+    name=regional_carpooling_deploy
+fi
+user=${name}_app
+mkdir .docker-local
+printf 'APP_SECRET=%s\nDATABASE_URL=mysql://%s:%s@db:3306/%s\nMYSQL_SERVER_VERSION=8.4.13\n' \
+    "$app_secret" "$user" "$mysql_password" "$name" > .docker-local/app.env
+printf 'MYSQL_ROOT_PASSWORD=%s\nMYSQL_PASSWORD=%s\nMYSQL_DATABASE=%s\nMYSQL_USER=%s\n' \
+    "$root_password" "$mysql_password" "$name" "$user" > .docker-local/mysql.env
+printf 'DEPLOY_DEMO=%s\n' "$demo" > .docker-local/initialize.env
+if [ "$demo" = 1 ]; then
+    printf 'DEMO_ADMIN_EMAIL=demo-admin@example.test\nDEMO_ADMIN_PASSWORD=%s\nDEMO_DRIVER_PASSWORD=%s\nDEMO_PASSENGER_PASSWORD=%s\n' \
+        "$admin" "$driver" "$passenger" >> .docker-local/initialize.env
+fi
+echo 'Configuration Compose privée créée dans .docker-local/ (aucun secret affiché).'

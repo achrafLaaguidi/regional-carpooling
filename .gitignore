@@ -30,3 +30,6 @@
 /phpunit.xml
 /.phpunit.cache/
 ###< phpunit/phpunit ###
+
+# Generated Compose deployment credentials
+/.docker-local/

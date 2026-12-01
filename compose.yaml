@@ -1,0 +1,75 @@
+name: regional-carpooling
+x-application: &application
+    image: ${COMPOSE_PROJECT_NAME:-regional-carpooling}-app:local
+    build:
+        context: .
+        target: runtime
+    environment: &app-settings
+        APP_ENV: prod
+        APP_DEBUG: '0'
+        NOMINATIM_ENDPOINT: ${NOMINATIM_ENDPOINT-https://nominatim.openstreetmap.org}
+        OSRM_ENDPOINT: ${OSRM_ENDPOINT-https://router.project-osrm.org}
+        MAP_ALLOWED_HOSTS: ${MAP_ALLOWED_HOSTS-nominatim.openstreetmap.org,router.project-osrm.org}
+        MAP_USER_AGENT: ${MAP_USER_AGENT-RegionalCarpoolingEMC/1.0 (+https://github.com/achrafLaaguidi/regional-carpooling)}
+        MAP_TIMEOUT_SECONDS: ${MAP_TIMEOUT_SECONDS-5}
+        MAP_TILE_URL: ${MAP_TILE_URL-}
+        ROUTE_PRICE_CENTS_PER_KM: ${ROUTE_PRICE_CENTS_PER_KM-50}
+    env_file: .docker-local/app.env
+    init: true
+    security_opt: ['no-new-privileges:true']
+    cap_drop: [ALL]
+
+services:
+    db:
+        image: mysql:8.4@sha256:8c233bad33d520a7aae1c1e619c3a9775f4a1ba2d463d692fada04ec7f40be00
+        env_file: .docker-local/mysql.env
+        environment:
+            MYSQL_ROOT_HOST: localhost
+        command:
+            - --character-set-server=utf8mb4
+            - --collation-server=utf8mb4_0900_ai_ci
+            - --default-storage-engine=InnoDB
+        volumes:
+            - database:/var/lib/mysql
+        networks: [data]
+        healthcheck:
+            test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql --protocol=TCP -h 127.0.0.1 -u \"$$MYSQL_USER\" \"$$MYSQL_DATABASE\" -Nse 'SELECT 1' >/dev/null 2>&1"]
+            interval: 3s
+            timeout: 3s
+            retries: 30
+            start_period: 15s
+        restart: unless-stopped
+
+    init:
+        <<: *application
+        env_file:
+            - .docker-local/app.env
+            - .docker-local/initialize.env
+        depends_on:
+            db:
+                condition: service_healthy
+        networks: [data]
+        command: ["php", "bin/console", "app:deploy:initialize", "--no-interaction"]
+        healthcheck:
+            disable: true
+        restart: "no"
+
+    app:
+        <<: *application
+        depends_on:
+            db:
+                condition: service_healthy
+            init:
+                condition: service_completed_successfully
+        networks: [data, web]
+        ports:
+            - "127.0.0.1:${APP_PORT:-8080}:8080"
+        restart: unless-stopped
+
+networks:
+    data:
+        internal: true
+    web:
+
+volumes:
+    database:
