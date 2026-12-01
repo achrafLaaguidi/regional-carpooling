@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace App\Entity;
 
 use App\Domain\Time;
+use App\Repository\UserRepository;
 use DateTimeImmutable;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
 
-#[ORM\Entity]
+#[ORM\Entity(repositoryClass: UserRepository::class)]
 #[ORM\Table(name: 'app_user')]
 #[ORM\UniqueConstraint(name: 'uniq_user_email', columns: ['email'])]
 class User implements UserInterface, PasswordAuthenticatedUserInterface
@@ -50,14 +51,9 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         DateTimeImmutable $createdAt,
         array $roles = [],
     ) {
-        $email = strtolower(trim($email));
+        $email = self::normalizeEmail($email);
         if (strlen($email) > 180 || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
             throw new \InvalidArgumentException('Invalid account email.');
-        }
-        $firstName = trim($firstName);
-        $lastName = trim($lastName);
-        if ($firstName === '' || $lastName === '' || mb_strlen($firstName) > 80 || mb_strlen($lastName) > 80) {
-            throw new \InvalidArgumentException('Invalid account name.');
         }
         foreach ($roles as $role) {
             if (!in_array($role, ['ROLE_USER', 'ROLE_ADMIN'], true)) {
@@ -65,11 +61,31 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
             }
         }
 
-        $this->firstName = $firstName;
-        $this->lastName = $lastName;
         $this->email = $email;
         $this->roles = array_values(array_unique($roles));
         $this->createdAt = $this->updatedAt = Time::utc($createdAt);
+        $this->rename($firstName, $lastName, $createdAt);
+    }
+
+    public function rename(string $firstName, string $lastName, DateTimeImmutable $at): void
+    {
+        $firstName = trim($firstName);
+        $lastName = trim($lastName);
+        if ($firstName === '' || $lastName === '' || mb_strlen($firstName) > 80 || mb_strlen($lastName) > 80) {
+            throw new \InvalidArgumentException('Invalid account name.');
+        }
+        $at = Time::utc($at);
+        if ($at < $this->updatedAt) {
+            throw new \InvalidArgumentException('Profile timestamp is before the last update.');
+        }
+        $this->firstName = $firstName;
+        $this->lastName = $lastName;
+        $this->updatedAt = $at;
+    }
+
+    public static function normalizeEmail(string $email): string
+    {
+        return strtolower(trim($email));
     }
 
     public function getUserIdentifier(): string
@@ -131,5 +147,10 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function getUpdatedAt(): DateTimeImmutable
     {
         return $this->updatedAt;
+    }
+
+    public function __toString(): string
+    {
+        return $this->firstName.' '.$this->lastName;
     }
 }

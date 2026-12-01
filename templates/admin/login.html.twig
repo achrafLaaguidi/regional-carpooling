@@ -1,0 +1,17 @@
+{% extends 'base.html.twig' %}
+{% block title %}Connexion — Covoiturage Régional{% endblock %}
+{% block body %}
+    <main>
+        <h1>Covoiturage Régional — Administration</h1>
+        {% if failed %}<p role="alert">Connexion impossible. Vérifiez vos identifiants ou réessayez plus tard.</p>{% endif %}
+        <form method="post" action="{{ path('admin_login') }}">
+            <div><label for="admin-email">Adresse e-mail</label>
+                <input type="email" id="admin-email" name="_username" value="{{ last_username }}" maxlength="180" autocomplete="username" required></div>
+            <div><label for="admin-password">Mot de passe</label>
+                <input type="password" id="admin-password" name="_password" autocomplete="current-password" required></div>
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('admin_authenticate') }}">
+            <button type="submit">Se connecter</button>
+        </form>
+        <p><a href="{{ path('app_home') }}">Retour à l’accueil</a></p>
+    </main>
+{% endblock %}

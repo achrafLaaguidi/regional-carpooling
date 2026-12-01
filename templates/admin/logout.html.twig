@@ -1,0 +1,9 @@
+{% extends 'base.html.twig' %}
+{% block title %}Déconnexion — Administration{% endblock %}
+{% block body %}
+    <main>
+        <h1>Déconnexion</h1>
+        {% include 'admin/_logout_form.html.twig' %}
+        <a href="{{ path('admin_dashboard') }}">Annuler</a>
+    </main>
+{% endblock %}

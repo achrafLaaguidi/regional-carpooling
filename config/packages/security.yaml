@@ -1,10 +1,36 @@
 security:
-    # Hashing is available for fixtures; authentication is not configured.
+    expose_security_errors: none
+    session_fixation_strategy: migrate
     password_hashers:
         App\Entity\User: auto
+    providers:
+        admin_users:
+            entity: { class: App\Entity\User }
     firewalls:
-        main:
+        admin:
+            pattern: '^/admin(?:/|$)'
             lazy: true
+            provider: admin_users
+            form_login:
+                login_path: admin_login
+                check_path: admin_login
+                enable_csrf: true
+                csrf_token_id: admin_authenticate
+                default_target_path: admin_dashboard
+                always_use_default_target_path: true
+                failure_handler: App\Security\AdminLoginFailureHandler
+            logout:
+                path: admin_logout
+                target: admin_login
+                enable_csrf: true
+                csrf_token_id: admin_logout
+                invalidate_session: true
+            login_throttling:
+                max_attempts: 5
+                interval: '1 minute'
+    access_control:
+        - { path: '^/admin/login$', roles: PUBLIC_ACCESS }
+        - { path: '^/admin(?:/|$)', roles: ROLE_ADMIN }
 
 when@test:
     security:
