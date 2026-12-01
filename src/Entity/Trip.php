@@ -157,7 +157,9 @@ class Trip
         $at = Time::utc($at);
         $stops = $this->getStops();
         $last = count($stops) - 1;
-        if ($last < 1 || $this->segments->count() !== $last
+        if ($this->vehicle->getOwner() !== $this->driver || $this->seatCapacity < 1
+            || $this->seatCapacity > $this->vehicle->getPassengerCapacity()
+            || $last < 1 || $this->segments->count() !== $last
             || $at < $this->updatedAt || $stops[0]->getScheduledDepartureAt() === null
             || $at >= $stops[0]->getScheduledDepartureAt()
         ) {
@@ -169,37 +171,61 @@ class Trip
             $departure = $stop->getScheduledDepartureAt();
             if ($stop->getPosition() !== $position || ($arrival === null) !== ($position === 0)
                 || ($departure === null) !== ($position === $last)
+                || ($arrival !== null && $departure !== null && $arrival > $departure)
                 || ($position > 0 && $arrival <= $stops[$position - 1]->getScheduledDepartureAt())
             ) {
                 throw new \DomainException('Itinerary stops must have a coherent chronological schedule.');
             }
         }
 
+        $this->quotePortion($stops[0], $stops[$last]);
         $this->publishedAt = $this->updatedAt = $at;
         $this->status = TripStatus::PUBLISHED;
     }
 
-    public function quotePortion(TripStop $boarding, TripStop $alighting): int
+    /** @return list<TripSegment> */
+    public function portionSegments(TripStop $boarding, TripStop $alighting): array
     {
-        if (!$this->stops->contains($boarding) || !$this->stops->contains($alighting)
-            || $boarding->getPosition() >= $alighting->getPosition()
-        ) {
+        $stops = $this->getStops();
+        $start = $boarding->getPosition();
+        $end = $alighting->getPosition();
+        if ($start >= $end || ($stops[$start] ?? null) !== $boarding || ($stops[$end] ?? null) !== $alighting) {
             throw new \InvalidArgumentException('Invalid booking endpoints.');
         }
-        $cents = 0;
-        $covered = 0;
+
+        $segments = [];
         foreach ($this->segments as $segment) {
             $position = $segment->getFromStop()->getPosition();
-            if ($position >= $boarding->getPosition() && $position < $alighting->getPosition()) {
-                if ($segment->getPriceCents() > Money::MAX_CENTS - $cents) {
-                    throw new \DomainException('Portion price exceeds the supported limit.');
-                }
-                $cents += $segment->getPriceCents();
-                ++$covered;
+            if ($position < $start || $position >= $end) {
+                continue;
             }
+            if (isset($segments[$position]) || $segment->getTrip() !== $this
+                || ($stops[$position] ?? null) !== $segment->getFromStop()
+                || ($stops[$position + 1] ?? null) !== $segment->getToStop()
+                || $segment->getToStop()->getPosition() !== $position + 1
+            ) {
+                throw new \DomainException('The requested portion contains an inconsistent segment.');
+            }
+            $segments[$position] = $segment;
         }
-        if ($covered !== $alighting->getPosition() - $boarding->getPosition()) {
+        if (count($segments) !== $end - $start) {
             throw new \DomainException('The requested portion is incomplete.');
+        }
+        ksort($segments);
+
+        return array_values($segments);
+    }
+
+    public function quotePortion(TripStop $boarding, TripStop $alighting): int
+    {
+        $cents = 0;
+        foreach ($this->portionSegments($boarding, $alighting) as $segment) {
+            $price = $segment->getPriceCents();
+            Money::ensureValid($price);
+            if ($price > Money::MAX_CENTS - $cents) {
+                throw new \DomainException('Portion price exceeds the supported limit.');
+            }
+            $cents += $price;
         }
 
         return $cents;
