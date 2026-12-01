@@ -219,7 +219,7 @@ Le verrou partagé `Trip` est utilisé pour les écritures qui modifient les
 permanent. L’[architecture transactionnelle](TRANSACTIONS.md) détaille la
 relecture sous READ COMMITTED, l’atomicité et les tests concurrents.
 Les [règles métier](REGLES_METIER.md) précisent les nouveaux contrôles, dont
-l’échéance d’annulation à l’embarquement individuel. La phase 7 ajoute le registre d’idempotence ci-dessous.
+l’échéance d’annulation à l’embarquement individuel. La phase 7 ajoute le registre d’idempotence ci-dessous ; la phase 8 ajoute uniquement l’état technique des quotas cartographiques.
 
 ### Registre d’idempotence
 
@@ -233,6 +233,15 @@ annule aussi la clé. Les réservations antérieures n’ont pas été modifiée
 ni associées à un registre. Les clés committées restent conservées avec
 leur réservation et ne sont pas purgées.
 
+### État des fournisseurs de cartes (phase 8)
+
+La migration `Version20261201180000` ajoute `map_provider_quota` (clé
+`provider`, prochain appel permis en microsecondes Unix) avec une ligne pour
+Nominatim et une pour OSRM. Ce n’est pas une table de données de démonstration.
+Les 18 FK, 12 UNIQUE métier et 18 CHECK existants sont inchangés. Les
+coordonnées et distances réutilisent `city` et `trip_segment`. Aucune
+géométrie ni durée de routage n’est persistée dans MySQL.
+
 ## Traçabilité
 
 | Besoin EMC | Entités | Protection SQL | Protection applicative | État | Suite |
@@ -242,5 +251,5 @@ leur réservation et ne sont pas purgées.
 | Annulations distinctes, paiement simulé | Booking, Payment | FK, unicité, bornes | Propriété, échéance et remboursement atomique | Implémenté | Vérifications étendues P5 |
 | Avis après trajet | Review, Booking, User | FK, note, auteur unique | Participants et achèvement vérifiés | Implémenté | Interface publique |
 | Comptes, recherche et tableaux de bord | User, Trip, TripStop, Booking | Courriel et index de recherche | Rôles techniques ; interfaces non livrées | Préparé | P3 et suivantes |
-| Prix routier et carte | City, TripSegment | Coordonnées bornées, distance facultative | Services externes à venir | Modélisé | Phase API |
+| Prix routier et carte | City, TripSegment | Coordonnées bornées, distance facultative | Nominatim, OSRM, barème indicatif et carte | Implémenté | Services publics sans SLA |
 | Livraison reproductible | Schéma MySQL | Migrations Doctrine | Compose MySQL dev seulement | Partiel | Phase livraison |

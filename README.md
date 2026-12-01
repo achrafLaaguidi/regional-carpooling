@@ -8,8 +8,8 @@ trajets avec étapes ; les passagers recherchent et réservent une portion.
 
 ## État du projet
 
-La **phase 7** livre le produit public : recherche, réservation avec paiement
-simulé, espaces conducteur et passager, et profils avec avis. Le niveau 3
+La **phase 8** ajoute le géocodage, les itinéraires routiers, les cartes et
+les suggestions de prix au produit public de la phase 7. Le niveau 4
 a été validé en interne. Le back-office EasyAdmin reste indépendant sur
 `/admin`. Les originaux du challenge ont été consultés localement ;
 ils restent exclus du dépôt.
@@ -19,7 +19,7 @@ ils restent exclus du dépôt.
 | 1 — Modéliser | Terminé côté implémentation : schéma, migration, données et gestion administrative des objets principaux |
 | 2 — Faire respecter les règles | Terminé et validé en interne — [preuves et limites](docs/VALIDATION_NIVEAU_2.md). Pas de note officielle EMC. |
 | 3 — En faire un produit | Terminé et validé en interne : comptes communs, recherche et réservation par portion, espace conducteur, profils et avis. |
-| 4 — S’ouvrir au monde | Non commencé : coordonnées et distances seulement modélisées |
+| 4 — S’ouvrir au monde | Terminé et validé en interne : Nominatim, OSRM, suggestion facultative par distance et carte interactive |
 | 5 — Livrer | Non terminé : Compose MySQL de développement uniquement |
 
 ## Technologies
@@ -27,8 +27,8 @@ ils restent exclus du dépôt.
 - **Pile demandée :** PHP ≥ 8.2, Symfony 7.4, MySQL 8, Doctrine ORM et Migrations,
   Git et dépôt GitHub public.
 - **Dans le socle :** Twig, composants Symfony Form, Validator et Security,
-  PHPUnit, Symfony BrowserKit et EasyAdmin ; authentifications publique et administrative séparées.
-- **Reportés :** Bootstrap pour le site public, HttpClient, AssetMapper si utile, Docker
+  PHPUnit, Symfony BrowserKit, HttpClient, Leaflet et EasyAdmin ; authentifications publique et administrative séparées.
+- **Reportés :** Bootstrap pour le site public et AssetMapper si utile, Docker
   Compose pour le déploiement et GitHub Actions pour l'intégration continue.
 
 ## Installation locale
@@ -233,6 +233,49 @@ Pour cibler les comptes publics : `php bin/phpunit --filter
 php bin/phpunit --filter 'BookingIdempotencyTest|PublicProductTest'
 ```
 
+## Géocodage, itinéraire et carte
+
+- Dans EasyAdmin, une ville sans coordonnées peut être géocodée à la demande.
+  L’action ne remplace jamais des coordonnées existantes ; un résultat
+  absent ou ambigu doit être traité manuellement.
+- Dans l’espace conducteur, ouvrir **Aperçu routier et suggestions de prix**
+  sur un trajet enregistré, puis **Calculer l’itinéraire routier**. Pour
+  un brouillon non verrouillé, choisir explicitement : distances seules,
+  prix suggérés, ou prix ajustés. Les valeurs publiées et les instantanés
+  de réservation ne sont pas modifiés. Le barème indicatif par défaut
+  (50 centimes MAD/km/passager) est une hypothèse du projet, pas d’EMC.
+- La carte contient les étapes connues et, lorsqu’il est en cache, le tracé
+  OSRM et sa durée estimée. Le propriétaire peut calculer un tracé en
+  lecture seule pour un trajet publié. Aucune requête de géocodage ou de
+  routage n’est lancée par les lectures de pages. Les tuiles ne sont
+  chargées qu’après activation de la carte. Pas d’itinéraire inventé ;
+  texte, prix manuels et réservations restent utilisables sans fournisseur.
+
+| Variable | Rôle |
+| --- | --- |
+| `NOMINATIM_ENDPOINT`, `OSRM_ENDPOINT` | Bases HTTPS de fournisseurs approuvés, éventuellement avec un préfixe de chemin. |
+| `MAP_ALLOWED_HOSTS` | Liste d’hôtes publics de confiance séparés par des virgules ; vide pour couper les appels serveur. |
+| `MAP_USER_AGENT` | Identifie le projet auprès des fournisseurs ; configurer une URL publique de contact appropriée. |
+| `MAP_TIMEOUT_SECONDS` | Délai réseau borné de 1 à 8 s ; 5 s par défaut. |
+| `MAP_TILE_URL` | Modèle HTTPS de tuiles, vide pour afficher des tracés et étapes sans fond de carte. |
+| `ROUTE_PRICE_CENTS_PER_KM` | Centimes MAD par km et par passager ; 50 par défaut (0 à 1 000 000). |
+
+L’exemple utilise des services publics pour une **démonstration modérée**.
+Lire la [politique Nominatim](https://operations.osmfoundation.org/policies/nominatim/),
+les [conditions du serveur démo OSRM](https://github.com/Project-OSRM/osrm-backend/wiki/Demo-server)
+et la [politique de tuiles OSM](https://operations.osmfoundation.org/policies/tiles/).
+Pas d’autocomplétion, de tâche planifiée, de géocodage en masse ni de
+préchargement de tuiles. Le cache HTTP normal du navigateur est conservé.
+Les répliques d’un déploiement doivent partager le même MySQL pour le quota
+par fournisseur ; ne pas utiliser simultanément des installations indépendantes
+sur les endpoints publics pour contourner ce quota. Pour un autre usage
+ou fournisseur, vérifier ses conditions et exigences d’attribution. Les
+suites automatisées isolent le réseau avec des réponses simulées.
+
+```bash
+php bin/phpunit --filter 'MapProvidersTest|RouteProtectionTest|MapAccessTest'
+```
+
 ## Règles transactionnelles
 
 Une réservation `[départ, arrivée)` occupe les segments traversés jusqu’à,
@@ -282,12 +325,13 @@ et la [frontière transactionnelle](docs/TRANSACTIONS.md).
   MySQL, des fixtures et de l'accueil.
 - `docs/` : [ERD et modèle](docs/MODELE.md), [décisions](docs/DECISIONS.md) et
   [rapport de validation niveau 2](docs/VALIDATION_NIVEAU_2.md),
-  [trace de phase 7](docs/ai/phase-07-public-product.md).
+  [trace de phase 8](docs/ai/phase-08-geolocation.md).
 
 ### Limites et suite
 
-Pas de géocodage, itinéraire routier, carte, paiement réel ni déploiement
-complet. Aucun débit de production n’a été mesuré. Les opérations de
+Pas de paiement réel ni de déploiement complet. Les services cartographiques
+publics n’offrent pas de SLA ; le tracé disparaît si le cache expire ou est vidé,
+jusqu’au prochain calcul volontaire. Aucun débit de production n’a été mesuré. Les opérations de
 réservation utilisent le registre persistant d’[ADR-025](docs/DECISIONS.md#adr-025--idempotence-avant-réservation-publique).
 JavaScript est nécessaire pour générer l’identifiant de réservation et
 pour ajouter ou retirer des étapes dans le formulaire conducteur. Les
