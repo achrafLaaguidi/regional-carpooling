@@ -6,7 +6,7 @@ Le conducteur gère son véhicule et propose un itinéraire. Le passager cherche
 une portion, réserve pour son groupe, paie virtuellement et peut annuler. Une
 même personne peut remplir les deux rôles sur des trajets différents.
 L'administration gérera les objets principaux en phase 3. Les avis sont
-échangés après une réservation effectuée. Le modèle n'expose aucune interface.
+échangés après une réservation effectuée. Les parcours publics de phase 7 utilisent ce modèle.
 
 ## Schéma relationnel
 
@@ -25,6 +25,7 @@ marquées « ? ». Noms SQL au singulier sauf le compte `app_user`.
 | trip_stop | position, scheduled_arrival_at ?, scheduled_departure_at ? |
 | trip_segment | price_cents, distance_meters ? (entier) |
 | booking | reference (32), seat_count, unit_price_cents, total_price_cents, status (16), created_at, confirmed_at ?, completed_at ?, cancelled_at ?, cancellation_reason ? (255) |
+| booking_request | operation_id (UUID v4 canonique, 36 caractères), fingerprint (SHA-256 hexadécimal, 64 caractères) ; réservation nullable uniquement pendant la transaction applicative |
 | payment | amount_cents, refunded_amount_cents, status (24), simulated_reference (32), paid_at ?, refunded_at ?, created_at |
 | review | rating (entier), comment ? (1000), created_at |
 
@@ -42,6 +43,8 @@ erDiagram
     app_user ||--o{ booking : "réserve"
     trip_stop ||--o{ booking : "embarquement"
     trip_stop ||--o{ booking : "débarquement"
+    app_user ||--o{ booking_request : "soumet"
+    booking o|--o| booking_request : "est liée à"
     booking ||--o| payment : "est payé"
     booking ||--o{ review : "autorise"
     app_user ||--o{ review : "rédige"
@@ -84,6 +87,12 @@ erDiagram
         int alighting_stop_id FK
         string reference UK
     }
+    booking_request {
+        int passenger_id PK, FK
+        string operation_id PK
+        string fingerprint
+        int booking_id FK, UK
+    }
     payment {
         int id PK
         int booking_id FK, UK
@@ -110,7 +119,7 @@ sans champ dupliqué. Un trajet ne repasse pas par la même ville (MVP).
 - Unicités : courriel normalisé, slug, immatriculation normalisée,
   `(trip_id, position)`, `(trip_id, city_id)`, extrémités de segment dans
   leur rôle, références de réservation et de paiement, paiement par
-  réservation, `(booking_id, author_id)`.
+  réservation, `(booking_id, author_id)`, et un identifiant de registre par réservation. La clé primaire de demande est `(passenger_id, operation_id)`.
 - CHECK : capacités et quantités positives, positions non négatives,
   coordonnées dans leurs bornes et présentes par paire, temps locaux
   cohérents par arrêt, distances positives si renseignées, bornes
@@ -210,7 +219,19 @@ Le verrou partagé `Trip` est utilisé pour les écritures qui modifient les
 permanent. L’[architecture transactionnelle](TRANSACTIONS.md) détaille la
 relecture sous READ COMMITTED, l’atomicité et les tests concurrents.
 Les [règles métier](REGLES_METIER.md) précisent les nouveaux contrôles, dont
-l’échéance d’annulation à l’embarquement individuel. Aucun changement de schéma.
+l’échéance d’annulation à l’embarquement individuel. La phase 7 ajoute le registre d’idempotence ci-dessous.
+
+### Registre d’idempotence
+
+La migration additive `Version20261201170000` crée `booking_request` :
+deux FK restrictives et unicité de la réservation associée. Le schéma compte
+10 tables métier, 18 FK, 12 contraintes UNIQUE hors clés primaires et 18
+CHECK inchangés. L’empreinte versionnée utilise trajet, origine, destination
+et quantité. Sous la même transaction, le registre est verrouillé avant le
+trajet et sa réservation est liée après le flush du paiement ; tout échec
+annule aussi la clé. Les réservations antérieures n’ont pas été modifiées
+ni associées à un registre. Les clés committées restent conservées avec
+leur réservation et ne sont pas purgées.
 
 ## Traçabilité
 

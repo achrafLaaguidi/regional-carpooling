@@ -34,7 +34,7 @@ lors du flush. Une horloge injectable est lue après le verrou.
   réessai silencieux. Si Doctrine ferme l’EntityManager après un échec de
   flush, il faut un nouveau contexte avant de rejouer. Si InnoDB a déjà
   annulé une transaction et que le rollback DBAL échoue, la connexion est
-  fermée. Il n’y a pas encore d’idempotence de demande.
+  fermée. L’idempotence de demande publique est ajoutée en phase 7 (voir ci-dessous).
 
 ## Réservation et paiement
 
@@ -163,3 +163,14 @@ preuve de cohérence simple, pas les très forts débits. Les validations étend
 
 Aucune modification du protocole transactionnel. Voir le
 [rapport niveau 2](VALIDATION_NIVEAU_2.md) pour les commandes et résultats.
+
+## Phase 7 : ordre de verrouillage des réservations publiques
+
+Pour une nouvelle réservation publique, la même frontière READ COMMITTED
+verrouille d’abord `booking_request` sur `(passenger_id, operation_id)`, puis
+le trajet. Elle lie la réservation et son paiement au registre avant le
+commit. Un rejeu identique retourne la réservation d’origine après
+verrouillage de la clé, sans demander le verrou Trip ni retenter le
+paiement. Une autre empreinte est refusée même si elle vise un autre
+trajet. Les autres mutations métier ne prennent pas de verrou sur le
+registre, et les verrous existants ne sont pas inversés.

@@ -2,25 +2,23 @@
 
 **Challenge EMC PFE — sujet 3 : Plateforme de covoiturage régional**
 
-L'objectif est de faciliter les déplacements entre des villes marocaines comme
-Agadir, Marrakech, Essaouira et Casablanca. À terme, des conducteurs pourront
-publier des trajets avec étapes ; des passagers pourront rechercher et réserver
-une portion, avec un suivi des places par segment et une protection contre les
-réservations concurrentes.
+La plateforme facilite les déplacements entre des villes marocaines comme
+Agadir, Marrakech, Essaouira et Casablanca. Les conducteurs publient des
+trajets avec étapes ; les passagers recherchent et réservent une portion.
 
 ## État du projet
 
-La **phase 6** livre l’inscription, la connexion et le profil publics sans
-ouvrir la recherche ou les réservations. La phase 5 a validé les services
-transactionnels et le back-office EasyAdmin sur `/admin` reste opérationnel. Les
-trois sources officielles Markdown ont été consultées localement, sans
-publier les originaux.
+La **phase 7** livre le produit public : recherche, réservation avec paiement
+simulé, espaces conducteur et passager, et profils avec avis. Le niveau 3
+a été validé en interne. Le back-office EasyAdmin reste indépendant sur
+`/admin`. Les originaux du challenge ont été consultés localement ;
+ils restent exclus du dépôt.
 
 | Niveau officiel | État du projet |
 | --- | --- |
 | 1 — Modéliser | Terminé côté implémentation : schéma, migration, données et gestion administrative des objets principaux |
 | 2 — Faire respecter les règles | Terminé et validé en interne — [preuves et limites](docs/VALIDATION_NIVEAU_2.md). Pas de note officielle EMC. |
-| 3 — En faire un produit | Partiel : comptes publics et profil éditable ; recherche, réservations, tableaux de bord et profils avec avis à faire. |
+| 3 — En faire un produit | Terminé et validé en interne : comptes communs, recherche et réservation par portion, espace conducteur, profils et avis. |
 | 4 — S’ouvrir au monde | Non commencé : coordonnées et distances seulement modélisées |
 | 5 — Livrer | Non terminé : Compose MySQL de développement uniquement |
 
@@ -57,9 +55,9 @@ injecter les variables du déploiement et imposer `APP_ENV=prod` et
 
 ### Base MySQL
 
-La page d'accueil et son test n'ont pas besoin d'un serveur MySQL. Pour
-travailler avec Doctrine, utiliser une instance MySQL 8.4 locale (Docker
-et Compose requis, port 3306 libre). Sur un premier démarrage sans volume :
+La recherche de villes sur l’accueil requiert MySQL. Utiliser une instance
+MySQL 8.4 locale (Docker et Compose requis, port 3306 libre pour la configuration
+proposée). Sur un premier démarrage sans volume :
 
 ```bash
 bin/setup-local-database
@@ -208,9 +206,8 @@ composer audit --locked
 PHPUnit force `APP_ENV=test`. Les tests d'intégration exigent
 `TEST_DATABASE_URL` et vérifient avant toute écriture que le nom de la base
 et le compte sont tous deux `regional_carpooling_test`. Le DSN par défaut
-est non connectable ; avec ce seul DSN, les tests MySQL sont ignorés avec
-un message explicite et le test d'accueil et les tests du modèle continuent.
-Après provisionnement, vérifier que toute la suite s'exécute sans test ignoré.
+n'est pas connectable. Pour lancer la suite complète, provisionner et migrer
+la base de test ; sans MySQL, limiter l'exécution à `tests/Unit`.
 Acceptation de phase 5 : **135 tests, 13 034 assertions**, zéro échec et zéro
 test ignoré sur PHP 8.5.4 ; voir le [rapport](docs/VALIDATION_NIVEAU_2.md)
 pour les preuves sur PHP 8.2 et les groupes ciblés.
@@ -218,6 +215,23 @@ Garder le schéma de test migré **vide** pour la suite administrative ;
 les tests y créent leurs données puis les retirent. Pour cibler le back-office : `php bin/phpunit tests/Functional/Admin`.
 Pour cibler les comptes publics : `php bin/phpunit --filter
 'PublicAuthenticationTest|ConcurrentRegistrationTest|CreateMemberCommandTest'`.
+
+## Parcours public
+
+1. Le conducteur ajoute un véhicule dans `/conducteur`, crée un brouillon
+   (capacité, étapes, horaires et prix en centimes MAD), puis le publie.
+2. Le passager cherche par villes, date d’embarquement au Maroc et nombre
+   de places. Il vérifie le prix de la portion et confirme après connexion.
+   Le paiement est simulé ; aucune donnée bancaire n’est demandée.
+3. Le passager retrouve ses réservations et remboursements dans `/passager`.
+   Le conducteur gère son trajet et voit les noms, portions et quantités,
+   sans accès aux coordonnées privées.
+4. Après clôture, chacun peut noter l’autre une fois par réservation.
+   Le profil public affiche le nom, la moyenne et les avis reçus.
+
+```bash
+php bin/phpunit --filter 'BookingIdempotencyTest|PublicProductTest'
+```
 
 ## Règles transactionnelles
 
@@ -268,16 +282,16 @@ et la [frontière transactionnelle](docs/TRANSACTIONS.md).
   MySQL, des fixtures et de l'accueil.
 - `docs/` : [ERD et modèle](docs/MODELE.md), [décisions](docs/DECISIONS.md) et
   [rapport de validation niveau 2](docs/VALIDATION_NIVEAU_2.md),
-  [trace IA de phase 5](docs/ai/phase-05-advanced-validation.md).
+  [trace de phase 7](docs/ai/phase-07-public-product.md).
 
 ### Limites et suite
 
-Les services de trajet et de réservation ne sont pas exposés par des formulaires
-publics ; pas de recherche, de tableaux de bord, d’intégrations externes ni de
-déploiement complet.
-Aucun débit de production n’a été mesuré. L’idempotence des demandes n’est
-**pas implémentée** et doit être validée avant toute mutation publique de
-réservation (phase 7, [ADR-025](docs/DECISIONS.md#adr-025--idempotence-avant-réservation-publique)).
+Pas de géocodage, itinéraire routier, carte, paiement réel ni déploiement
+complet. Aucun débit de production n’a été mesuré. Les opérations de
+réservation utilisent le registre persistant d’[ADR-025](docs/DECISIONS.md#adr-025--idempotence-avant-réservation-publique).
+JavaScript est nécessaire pour générer l’identifiant de réservation et
+pour ajouter ou retirer des étapes dans le formulaire conducteur. Les
+horaires de saisie du trajet exigent le décalage Casablanca explicite.
 
 La livraison devra conserver l'historique public et inclure une note
 conceptuelle d'une page en PDF. Le déploiement complet et `INSTALL.md`
