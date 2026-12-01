@@ -1,0 +1,38 @@
+{% extends 'public.html.twig' %}
+{% import 'trip/_labels.html.twig' as label %}
+{% block content %}
+    <h1>Mon trajet</h1>
+    <p>{{ label.trip(trip.status.value) }} · {{ trip.seatCapacity }} place(s) · {{ trip.vehicle.brand }} {{ trip.vehicle.model }}</p>
+    <h2>Itinéraire</h2>
+    {{ include('trip/_itinerary.html.twig') }}
+    <ul>
+        {% for segment in trip.segments|sort((a, b) => a.fromStop.position <=> b.fromStop.position) %}
+            <li>{{ segment.fromStop.city.name }} → {{ segment.toStop.city.name }} : {{ label.money(segment.priceCents) }} par place</li>
+        {% endfor %}
+    </ul>
+    {% if trip.status.value == 'draft' and not trip.itineraryLockedAt %}
+        <p><a href="{{ path('app_driver_trip_edit', {id: trip.id}) }}">Modifier le brouillon</a></p>
+    {% endif %}
+    {% for action, title in actions %}
+        <form method="post" action="{{ path('app_driver_transition', {id: trip.id, action: action}) }}">
+            <input type="hidden" name="_token" value="{{ csrf_token('driver_' ~ action ~ '_' ~ trip.id) }}">
+            {% if action == 'annuler' %}
+                <label for="reason">Motif d’annulation</label>
+                <input id="reason" name="reason" maxlength="255" required>
+            {% endif %}
+            <button type="submit">{{ title }}</button>
+        </form>
+    {% endfor %}
+    <h2>Passagers et portions</h2>
+    {% for passenger in passengers %}
+        <article class="card">
+            <p>{{ passenger.first_name }} {{ passenger.last_name }} · {{ passenger.origin }} → {{ passenger.destination }} · {{ passenger.seat_count }} place(s) · {{ label.booking(passenger.status) }}</p>
+            {% if passenger.status == 'completed' and trip.status.value == 'completed' and not passenger.reviewed %}
+                <a href="{{ path('app_review', {id: passenger.id}) }}">Laisser un avis</a>
+            {% endif %}
+        </article>
+    {% else %}<p>Aucun passager pour ce trajet.</p>{% endfor %}
+    {% if page > 1 %}<a href="{{ path('app_driver_trip', {id: trip.id, page: page - 1}) }}">Page précédente</a>{% endif %}
+    {% if next %}<a href="{{ path('app_driver_trip', {id: trip.id, page: page + 1}) }}">Page suivante</a>{% endif %}
+    <p><a href="{{ path('app_driver') }}">Retour à l’espace conducteur</a></p>
+{% endblock %}

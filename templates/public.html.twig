@@ -13,6 +13,7 @@
                 {% if app.user %}
                     <a href="{{ path('app_account') }}">Mon compte</a>
                     <a href="{{ path('app_passenger') }}">Mes réservations</a>
+                    <a href="{{ path('app_driver') }}">Espace conducteur</a>
                     {% if is_granted('ROLE_ADMIN') %}
                         <a href="{{ path('admin_dashboard') }}">Administration</a>
                     {% endif %}

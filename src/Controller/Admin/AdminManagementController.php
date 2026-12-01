@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Controller\Admin;
 
 use App\Admin\DraftWriter;
-use App\Domain\Money;
+use App\Domain\{Money, Time};
 use App\Form\ExactIntegerType;
 use App\Entity\{City, Trip, TripSegment, TripStop, User, Vehicle};
 use DateTimeImmutable;
@@ -153,8 +153,8 @@ final class AdminManagementController extends AbstractController
         $this->text($form, 'departure', 'Départ (date, heure du Maroc et décalage)', 22, false);
 
         return $this->handle($request, $form, 'Ajouter une étape en fin de trajet', 'trip', function (array $data) use ($trip): void {
-            $arrival = self::localTime($data['arrival']);
-            $departure = self::localTime($data['departure']);
+            $arrival = Time::casablancaInput($data['arrival']);
+            $departure = Time::casablancaInput($data['departure']);
             $cityId = $data['city']->getId();
             $this->drafts->write($trip, function (Trip $fresh) use ($cityId, $arrival, $departure): void {
                 $city = $this->em->find(City::class, $cityId) ?? throw $this->createNotFoundException();
@@ -198,8 +198,8 @@ final class AdminManagementController extends AbstractController
         $this->text($form, 'departure', 'Départ', 22, false);
 
         return $this->handle($request, $form, 'Modifier les horaires de l’étape', 'trip_stop', function (array $data) use ($trip, $stop): void {
-            $arrival = self::localTime($data['arrival']);
-            $departure = self::localTime($data['departure']);
+            $arrival = Time::casablancaInput($data['arrival']);
+            $departure = Time::casablancaInput($data['departure']);
             $this->drafts->write($trip, function (Trip $fresh) use ($stop, $arrival, $departure): void {
                 foreach ($fresh->getStops() as $candidate) {
                     if ($candidate->getId() === $stop->getId()) {
@@ -312,18 +312,5 @@ final class AdminManagementController extends AbstractController
             'label' => $label, 'class' => $class, 'placeholder' => 'Choisir',
             'constraints' => [new NotNull(message: 'Ce champ est obligatoire.')],
         ]);
-    }
-
-    private static function localTime(?string $value): ?DateTimeImmutable
-    {
-        if ($value === null || $value === '') {
-            return null;
-        }
-        $date = DateTimeImmutable::createFromFormat('!Y-m-d\TH:iP', $value);
-        if ($date === false || $date->setTimezone(new DateTimeZone('Africa/Casablanca'))->format('Y-m-d\TH:iP') !== $value) {
-            throw new \InvalidArgumentException('Invalid Casablanca time or offset.');
-        }
-
-        return $date;
     }
 }

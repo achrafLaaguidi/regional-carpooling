@@ -1,0 +1,26 @@
+{% extends 'public.html.twig' %}
+{% block content %}
+    <section class="panel">
+        <h1>{{ trip ? 'Modifier le brouillon' : 'Créer un trajet' }}</h1>
+        <p>Renseignez les étapes dans l’ordre du trajet (2 à 12). Utilisez l’heure du Maroc avec son décalage, par exemple <code>2026-12-15T08:30+01:00</code>.</p>
+        <p>Au départ, indiquez uniquement l’heure de départ. À l’arrivée finale, indiquez uniquement l’heure d’arrivée. Les étapes intermédiaires ont les deux horaires. À partir de la deuxième étape, indiquez le prix depuis l’étape précédente en centimes MAD (100 centimes = 1 MAD).</p>
+        {{ form_start(form) }}
+            {{ form_errors(form) }}
+            {% if form.vehicle is defined %}{{ form_row(form.vehicle) }}{% endif %}
+            {{ form_row(form.capacity) }}
+            {{ form_errors(form.stops) }}
+            <div data-stops data-prototype="{{ form_widget(form.stops.vars.prototype)|e('html_attr') }}">
+                {% for stop in form.stops %}
+                    <fieldset data-stop><legend>Étape {{ loop.index }}</legend>{{ form_widget(stop) }}
+                        <button type="button" data-remove-stop>Retirer cette étape</button>
+                    </fieldset>
+                {% endfor %}
+            </div>
+            {% do form.stops.setRendered() %}
+            <button type="button" data-add-stop>Ajouter une étape</button>
+            <button type="submit">Enregistrer le brouillon</button>
+        {{ form_end(form) }}
+        <p><a href="{{ path('app_driver') }}">Retour à l’espace conducteur</a></p>
+    </section>
+    <script src="{{ asset('styles/draft-stops.js') }}" defer></script>
+{% endblock %}

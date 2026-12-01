@@ -1,0 +1,12 @@
+{% extends 'public.html.twig' %}
+{% block content %}
+    <section class="panel">
+        <h1>{{ vehicle ? 'Modifier un véhicule' : 'Ajouter un véhicule' }}</h1>
+        {% if vehicle %}<p>Immatriculation et capacité non modifiables.</p>{% endif %}
+        {{ form_start(form) }}
+            {{ form_widget(form) }}
+            <button type="submit">Enregistrer le véhicule</button>
+        {{ form_end(form) }}
+        <p><a href="{{ path('app_driver') }}">Retour à l’espace conducteur</a></p>
+    </section>
+{% endblock %}

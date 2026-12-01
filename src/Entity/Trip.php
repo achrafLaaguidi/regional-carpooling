@@ -139,6 +139,14 @@ class Trip
         return $segment;
     }
 
+    /** The caller removes old rows before recreating the unlocked draft under TripTransaction. */
+    public function clearDraftItinerary(): void
+    {
+        $this->requireDraft();
+        $this->segments->clear();
+        $this->stops->clear();
+    }
+
     /** @return list<TripStop> */
     public function getStops(): array
     {

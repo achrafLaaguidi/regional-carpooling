@@ -47,7 +47,10 @@ final class TripRepository extends ServiceEntityRepository
         );
     }
 
-    /** @param list<int> $ids @return array<int, Trip> */
+    /**
+     * @param list<int> $ids
+     * @return array<int, Trip>
+     */
     public function withItineraries(array $ids): array
     {
         if ($ids === []) {
@@ -66,5 +69,19 @@ final class TripRepository extends ServiceEntityRepository
             ->setParameter('ids', $ids)->getQuery()->getResult();
 
         return $trips;
+    }
+
+    /** @return list<Trip> */
+    public function forDriver(int $driver, bool $history, int $offset): array
+    {
+        $ids = $this->createQueryBuilder('t')->select('t.id')
+            ->where('IDENTITY(t.driver) = :driver AND t.status IN (:states)')
+            ->setParameter('driver', $driver)
+            ->setParameter('states', $history ? ['completed', 'cancelled'] : ['draft', 'published', 'in_progress'])
+            ->orderBy('t.id', 'DESC')->setFirstResult($offset)->setMaxResults(21)
+            ->getQuery()->getSingleColumnResult();
+        $trips = $this->withItineraries($ids);
+
+        return array_map(static fn (int $id): Trip => $trips[$id], $ids);
     }
 }
