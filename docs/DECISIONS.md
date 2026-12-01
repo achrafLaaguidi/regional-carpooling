@@ -116,9 +116,9 @@ des réponses justifiées sans imposer les réponses ou seuils ci-dessous.
 - **Implémentation :** invariants et unicité P2 ; autorisation et soumission P4.
 
 ### ADR-013 — Annulations et remboursements
-- **Date :** 30 novembre 2026. **Statut :** adoptée, workflow différé.
+- **Date :** 30 novembre 2026. **Statut :** décision historique, partiellement supersédée par ADR-020 le 1er décembre 2026.
 - **Contexte :** le sujet demande des règles distinctes sans fixer de seuil.
-- **Décision :** passager avant son embarquement : remboursement complet à ≥24 h, sinon 50 % arrondis au centime inférieur (`intdiv(montant, 2)`). Un résultat nul ne génère pas de mouvement. Conducteur avant le départ du trajet : annulation des réservations actives et remboursement complet des sommes payées. À l'heure limite, refus. La limite globale du MVP exclut les annulations après le départ du trajet, y compris avant un embarquement intermédiaire ; les délais de remboursement se calculent par rapport à cet embarquement.
+- **Décision :** passager avant son embarquement : remboursement complet à ≥24 h, sinon 50 % arrondis au centime inférieur (`intdiv(montant, 2)`). Un résultat nul ne génère pas de mouvement. Conducteur avant le départ du trajet : annulation des réservations actives et remboursement complet des sommes payées. À l'heure limite, refus. Restriction historique (supersédée pour les passagers par ADR-020) : le MVP excluait aussi les annulations après le départ initial, même avant un embarquement intermédiaire.
 - **Alternatives envisagées :** appliquer le même barème à tous ou autoriser après départ.
 - **Justification :** règle déterministe, adaptée à l'impact pour le passager.
 - **Conséquences :** aucun effacement ; statuts et montants locaux distincts ; pas de flux après départ du trajet dans le MVP.
@@ -180,11 +180,13 @@ des réponses justifiées sans imposer les réponses ou seuils ci-dessous.
 - **Conséquences :** réservations, paiements et avis en lecture seule ; suppression réservée aux villes et véhicules sans référence, avec FK restrictive ; pas de suppression d’étape ou de segment ni de changement de propriétaire de véhicule.
 - **Implémentation :** phase 3 ; services transactionnels de réservation et transitions métier en phase 4.
 
-### ADR-020 — Clarification d’annulation reportée
-- **Date :** 1er décembre 2026. **Statut :** à clarifier en phase 4.
-- **Contexte :** le départ initial et l’embarquement d’un passager à une étape intermédiaire peuvent être séparés de plusieurs heures.
-- **Décision :** ne pas modifier ADR-013 en phase 3. Confirmer avant l’implémentation si l’exclusion après départ du trajet doit rester absolue lorsque le passager n’a pas encore embarqué.
-- **Alternatives envisagées :** retenir le départ initial comme limite absolue ou autoriser l’annulation jusqu’à l’embarquement individuel.
-- **Justification :** ces interprétations ont des effets différents sur les remboursements et la réallocation des places.
-- **Conséquences :** aucun bouton d’annulation ni remboursement administratif ajouté.
-- **Implémentation :** clarification et tests à planifier en phase 4.
+### ADR-020 — Annulation jusqu’à l’embarquement individuel
+- **Date d’approbation :** 1er décembre 2026, approbation explicite du propriétaire. **Statut :** adoptée ; remplace la restriction historique d’ADR-013 pour les passagers.
+- **Contexte :** plusieurs heures peuvent séparer le départ initial de l’embarquement à une escale.
+- **Décision :** seul le passager titulaire d’une réservation confirmée peut l’annuler, strictement avant le départ de son arrêt d’embarquement. Trajets PUBLISHED et IN_PROGRESS admissibles ; DRAFT, COMPLETED et CANCELLED exclus. Au moins 86 400 secondes restantes, y compris exactement 24 h : remboursement intégral. De 1 à 86 399 secondes : `intdiv(totalEnCentimes, 2)`. À l’heure d’embarquement : refus. Un remboursement nul n’ajoute aucun mouvement.
+- **Exemple :** départ Agadir 08:00, embarquement Marrakech 11:00, décision 10:00 : 50 %, libération du segment futur et maintien du trajet IN_PROGRESS.
+- **Conducteur :** départ initial comme limite stricte pour le trajet publié ; le brouillon suit son cycle existant. Rembourser intégralement les réservations actives payées et ne pas modifier les annulations passagères déjà finalisées (interprétation MVP retenue pour l’implémentation).
+- **Alternatives envisagées :** départ initial comme limite universelle (ancienne restriction) ou calcul jusqu’à l’embarquement individuel.
+- **Justification :** le passager non encore embarqué peut libérer sa capacité, sans annuler le trajet ni réécrire les écritures déjà finalisées.
+- **Conséquences :** aucun déverrouillage de l’itinéraire ; pas de répétition financière ni d’action administrative directe.
+- **Implémentation :** phase 4 ; tests de seuil, propriété, atomicité et escale.
