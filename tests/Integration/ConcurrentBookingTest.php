@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration;
 
-use PHPUnit\Framework\Attributes\DataProvider;
+use App\Tests\Support\PhpWorker;
+use PHPUnit\Framework\Attributes\{DataProvider, Group};
 
+#[Group('concurrency')]
 final class ConcurrentBookingTest extends CommittedBusinessTestCase
 {
     #[DataProvider('requests')]
@@ -19,15 +21,15 @@ final class ConcurrentBookingTest extends CommittedBusinessTestCase
         $workers = [];
         try {
             $workers['a'] = $this->worker($fixture['riders'][0], $trip, $a, $b, true, $fixture['cities'][2]);
-            $first = $this->event($workers['a']['pipes'][1], 'starting');
-            $before = $this->event($workers['a']['pipes'][1], 'holding');
+            $first = $workers['a']->event('starting');
+            $before = $workers['a']->event('holding');
             self::assertSame('Casablanca', $before['probe']);
 
             $workers['b'] = $this->worker(
                 $fixture['riders'][1], $trip, $overlap ? $a : $b, $overlap ? $b : $c,
                 false, $fixture['cities'][2],
             );
-            $second = $this->event($workers['b']['pipes'][1], 'starting');
+            $second = $workers['b']->event('starting');
             $observer = (int) $this->observer->fetchOne('SELECT CONNECTION_ID()');
             self::assertCount(3, array_unique([$first['connection'], $second['connection'], $observer]));
             // Prove B has actually entered the conflicting SQL while A still holds the lock.
@@ -37,23 +39,17 @@ final class ConcurrentBookingTest extends CommittedBusinessTestCase
             // An independent commit is visible to two ordinary reads of A's single transaction
             // only at READ COMMITTED (the server's default session level is REPEATABLE READ).
             $this->observer->update('city', ['name' => 'Casablanca RC'], ['id' => $fixture['cities'][2]]);
-            self::assertSame(7, fwrite($workers['a']['pipes'][0], "commit\n"));
-            fflush($workers['a']['pipes'][0]);
-            self::assertSame('Casablanca RC', $this->event($workers['a']['pipes'][1], 'resumed')['probe']);
+            $workers['a']->send('commit');
+            self::assertSame('Casablanca RC', $workers['a']->event('resumed')['probe']);
 
-            $one = $this->event($workers['a']['pipes'][1], 'result');
-            $two = $this->event($workers['b']['pipes'][1], 'result');
+            $one = $workers['a']->event('result');
+            $two = $workers['b']->event('result');
             self::assertSame('committed', $one['status']);
             self::assertSame($overlap ? 'insufficient_seats' : 'committed', $two['status']);
             self::assertSame($first['session_isolation'], $one['session_isolation']);
             self::assertSame($second['session_isolation'], $two['session_isolation']);
-            foreach (['a', 'b'] as $label) {
-                $worker = $workers[$label];
-                unset($workers[$label]);
-                foreach ($worker['pipes'] as $pipe) {
-                    fclose($pipe);
-                }
-                self::assertSame(0, proc_close($worker['process']));
+            foreach ($workers as $worker) {
+                $worker->finish();
             }
 
             $counts = $this->observer->fetchAssociative(
@@ -85,14 +81,7 @@ final class ConcurrentBookingTest extends CommittedBusinessTestCase
             }
         } finally {
             foreach ($workers as $worker) {
-                proc_terminate($worker['process']);
-                if (proc_get_status($worker['process'])['running']) {
-                    proc_terminate($worker['process'], 9);
-                }
-                foreach ($worker['pipes'] as $pipe) {
-                    fclose($pipe);
-                }
-                proc_close($worker['process']);
+                $worker->close();
             }
         }
     }
@@ -120,31 +109,12 @@ final class ConcurrentBookingTest extends CommittedBusinessTestCase
         self::fail('Worker B did not reach the locked Trip row before the deadline.');
     }
 
-    /** @return array{process: resource, pipes: array<int, resource>} */
-    private function worker(int $actor, int $trip, int $from, int $to, bool $hold, int $city): array
+    private function worker(int $actor, int $trip, int $from, int $to, bool $hold, int $city): PhpWorker
     {
-        $command = [PHP_BINARY];
-        if (php_ini_loaded_file() !== false) {
-            array_push($command, '-c', php_ini_loaded_file());
-        }
-        array_push($command, dirname(__DIR__).'/Workers/reserve.php', ...array_map('strval', [$actor, $trip, $from, $to, (int) $hold, $city]));
-        $process = proc_open($command, [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']], $pipes);
-        self::assertIsResource($process);
-
-        return ['process' => $process, 'pipes' => $pipes];
-    }
-
-    /** @param resource $pipe */
-    private function event($pipe, string $expected): array
-    {
-        $read = [$pipe];
-        $write = $except = null;
-        self::assertSame(1, stream_select($read, $write, $except, 8), 'Worker event timed out.');
-        $line = fgets($pipe);
-        self::assertIsString($line, 'The worker stopped before emitting the expected event.');
-        $event = json_decode($line, true, flags: JSON_THROW_ON_ERROR);
-        self::assertSame($expected, $event['event'], json_encode($event, JSON_THROW_ON_ERROR));
-
-        return $event;
+        return new PhpWorker(
+            'reserve',
+            array_map('strval', [$actor, $trip, $from, $to, (int) $hold, $city]),
+            hrtime(true) + 20_000_000_000,
+        );
     }
 }
