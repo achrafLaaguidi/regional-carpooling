@@ -1,4 +1,4 @@
-# Transactions MySQL — phase 4
+# Transactions MySQL — phases 4 et 5
 
 ## Frontière et ordre de verrouillage
 
@@ -118,6 +118,48 @@ stateDiagram-v2
 Le verrou à la ligne sérialise intentionnellement toutes les mutations
 pour le même trajet, y compris des portions disjointes. Il n’y a pas de
 verrou global pour deux trajets indépendants. Ce choix privilégie une
-preuve de cohérence simple, pas les très forts débits. Les cas de contention
-prolongée, les courses avec les annulations et les deadlocks induits font
-partie des validations étendues de la phase 5.
+preuve de cohérence simple, pas les très forts débits. Les validations étendues de phase 5 sont détaillées ci-dessous.
+
+## Résultats de phase 5
+
+- **Courses entre workflows.** La réservation et l’annulation conducteur se sont
+  sérialisées dans les deux ordres. Si la réservation gagne : remboursement
+  intégral de la nouvelle réservation et maintien du verrou permanent. Si le
+  conducteur gagne : refus et aucun paiement. Les annulations passager et
+  conducteur ne réécrivent jamais le remboursement déjà finalisé. Les tests
+  couvrent aussi les doublons d’annulation et d’avis, la clôture, la publication
+  face à une modification de brouillon et la réservation d’un autre trajet
+  pendant qu’un premier reste verrouillé. Une suppression concurrente de ville
+  a reçu le code MySQL 1451 après le commit d’une nouvelle référence : la
+  pré-vérification seule n’aurait pas suffi.
+- **Attente de verrou.** `DatabaseContentionTest::testRealReservationLockTimeoutRollsBackAndRecovers`
+  garde la ligne Trip verrouillée pendant qu’un worker réserve avec un délai
+  de session de 2 s. DBAL lève `LockWaitTimeoutException`, traduit en
+  `temporary_conflict`. Aucun paiement ni réservation ni nouveau verrou
+  permanent ne subsiste. Le worker restaure sa valeur de session ; une
+  réservation réussit ensuite dans un contexte indépendant.
+- **Deadlock réel.** Dans
+  `DatabaseContentionTest::testRealDeadlockInsidePaymentSimulationRollsBackAndRecovers`,
+  la réservation a déjà obtenu Trip et écrit une ville témoin dans le simulateur
+  de test. Elle attend une seconde ville, tenue par l’observateur, qui tente
+  à son tour de verrouiller la première. Le côté observateur a plus de lignes
+  modifiées pour favoriser le choix du worker comme victime. MySQL détecte le
+  cycle : `DeadlockException` DBAL, `temporary_conflict`, un seul appel du
+  simulateur, écriture témoin annulée, aucun engagement financier ni réservation,
+  puis réussite dans un nouveau contexte. Pas de scénario supplémentaire
+  provoqué précisément pendant le `flush()` ORM ni sur le `COMMIT`.
+- **Horloge et isolation.** Les requêtes bloquées sont observées avant que
+  le coordinateur transmette l’heure de décision à l’horloge injectable.
+  Réservation et annulation conducteur refusées au départ ; annulation
+  passager refusée dès l’embarquement à l’escale ; à 86 399 s restantes,
+  7 501 centimes donnent 3 750 centimes, pas le remboursement intégral.
+  La sonde à trois connexions confirme READ COMMITTED pour la transaction,
+  avec session inchangée en REPEATABLE READ.
+- **Stress borné.** Référence dédiée : graine `20261205`, 10 tours, 6 workers
+  par tour et 60 demandes ; 29 confirmations, 31 refus de capacité, aucun
+  conflit temporaire ni violation (6,455 s pour les tours). Le nombre de
+  gagnants dépend de l’ordre d’acquisition des verrous. Cette vérification
+  ne mesure ni le débit de production ni la capacité multi-instance.
+
+Aucune modification du protocole transactionnel. Voir le
+[rapport niveau 2](VALIDATION_NIVEAU_2.md) pour les commandes et résultats.

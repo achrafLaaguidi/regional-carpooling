@@ -18,7 +18,7 @@ Les ADR 001–007 concernent le socle. Les politiques de phase 2 sont des choix 
 - **Décision :** Contraindre Symfony à `7.4.*`, résoudre les dépendances avec un plancher PHP 8.2 et configurer Doctrine pour MySQL 8.4, utf8mb4 et InnoDB.
 - **Alternatives envisagées :** Symfony 8 ; SQLite pour remplacer MySQL en développement.
 - **Justification :** Respect de la série demandée et environnement de base cohérent avec les futures transactions. PHP 8.5 a été utilisé sans installation système.
-- **Conséquences :** `pdo_mysql` est requis ; la version déclarée doit correspondre au serveur utilisé. Le lock n'a pas été exécuté sur PHP 8.2.
+- **Conséquences :** `pdo_mysql` est requis ; la version déclarée doit correspondre au serveur utilisé. Le lock n'avait pas encore été exécuté sur PHP 8.2 (voir ADR-026).
 
 ### ADR-003 — Rendu Twig côté serveur
 - **Date :** 30 novembre 2026
@@ -211,3 +211,22 @@ des réponses justifiées sans imposer les réponses ou seuils ci-dessous.
 - **Alternatives :** transitions automatiques, vérification GPS ou destinataire choisi par le client.
 - **Justification :** préserver l’historique et empêcher les avis non autorisés sans ajouter d’infrastructure.
 - **Conséquences :** aucune transition automatique, interface de dépôt et authentification publique différées.
+
+## Phase 5 — Validation du moteur
+
+### ADR-024 — Concurrence observable et conflits temporaires
+- **Date :** 1er décembre 2026. **Statut :** stratégie de validation appliquée ; politique métier inchangée.
+- **Décision :** utiliser MySQL/InnoDB réel et des processus PHP indépendants avec barrières bornées ; vérifier les attentes côté MySQL et les écritures committées par une autre connexion. Garder un test de stress borné et rejouable.
+- **Conséquences :** timeout et deadlock sur le chemin de réservation restent des conflits temporaires explicites, sans nouvelle tentative automatique. Les échecs observés laissent la session à son isolation d’origine ; la reprise validée utilise un contexte neuf. Pas de changement de verrou ou d’isolation globale.
+
+### ADR-025 — Idempotence avant réservation publique
+- **Date :** 1er décembre 2026. **Statut :** conception proposée ; **non implémentée**, prérequis obligatoire de phase 7.
+- **Constat :** deux appels métier identiques créent deux réservations payées si les places le permettent. La protection contre la surréservation n'identifie ni un double clic ni une réponse réseau perdue. Une seconde réservation volontaire doit rester possible.
+- **Conception :** identifiant d'opération (UUID client) lié au compte passager authentifié côté serveur, jamais à un compte fourni par le client. Stocker une empreinte versionnée des quatre valeurs normalisées (trajet, arrêt d'embarquement, arrêt de débarquement et quantité). Prévoir `booking_request` avec clé primaire `(passenger_id, operation_id)`, empreinte non nulle, `UNIQUE(booking_id)`, FK restrictives vers le passager et la réservation. Les réservations historiques restent inchangées.
+- **Concurrence :** réserver/verrouiller la clé de demande avant le verrou Trip dans un ordre commun à tous les écrivains. Sous la même transaction, enregistrer le lien avec la réservation et son paiement avant commit ; un éventuel lien provisoire nul n'est admis qu'avant commit. Une erreur annule aussi la prise de clé. Un rejeu identique relit la réservation d'origine depuis la base d'écriture, sans reconsommer de place, même si l'état a changé depuis ; une empreinte différente renvoie un conflit. Des identifiants différents permettent des réservations intentionnelles distinctes. Un conflit temporaire se traite avec la **même clé** côté client, pas par réessai aveugle du serveur.
+- **Critères à vérifier en phase 7 :** double clic, succès committé mais réponse perdue, rejeux simultanés du même compte (même trajet et trajets différents), paramètres modifiés, comptes distincts et rollback paiement. Définir la durée de conservation avant mise en ligne ; ne pas rendre une ancienne clé de nouveau réservable par purge silencieuse.
+
+### ADR-026 — Exécution sur PHP 8.2
+- **Date :** 1er décembre 2026. **Statut :** vérifié pour PHP CLI 8.2.36 en conteneur temporaire, avec la base MySQL de test déjà isolée.
+- **Décision :** conserver la cible Composer 8.2.0 et les versions de paquets verrouillées. Déclarer `ext-intl` obligatoire : la plateforme Composer initiale passait sans l'extension alors qu'EasyAdmin échouait sur ses champs de date.
+- **Conséquences :** validation de plateforme, compilation Symfony et exécution réelle de PHPUnit, avec le même runtime pour les processus enfants. Pas de modification de PHP sur l'hôte ni de déploiement applicatif Docker.

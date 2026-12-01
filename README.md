@@ -10,16 +10,16 @@ réservations concurrentes.
 
 ## État du projet
 
-La **phase 4** livre les services transactionnels : disponibilité et prix par
-portion, réservation et paiement simulé, annulations, cycle des trajets et
-avis. Le back-office EasyAdmin sécurisé sur `/admin` reste opérationnel. Les
+La **phase 5** valide les services transactionnels livrés en phase 4 :
+disponibilité et prix par portion, réservation et paiement simulé, annulations,
+cycle des trajets et avis. Le back-office EasyAdmin sur `/admin` reste opérationnel. Les
 trois sources officielles Markdown ont été consultées localement, sans
 publier les originaux.
 
 | Niveau officiel | État du projet |
 | --- | --- |
 | 1 — Modéliser | Terminé côté implémentation : schéma, migration, données et gestion administrative des objets principaux |
-| 2 — Faire respecter les règles | Implémenté et acceptation essentielle validée ; vérifications étendues de phase 5 à faire |
+| 2 — Faire respecter les règles | Terminé et validé en interne — [preuves et limites](docs/VALIDATION_NIVEAU_2.md). Pas de note officielle EMC. |
 | 3 — En faire un produit | Non terminé : accueil public et administration ; comptes publics, recherche et tableaux de bord à faire |
 | 4 — S’ouvrir au monde | Non commencé : coordonnées et distances seulement modélisées |
 | 5 — Livrer | Non terminé : Compose MySQL de développement uniquement |
@@ -35,8 +35,8 @@ publier les originaux.
 
 ## Installation locale
 
-Prérequis : PHP ≥ 8.2, Composer 2 et Git. PHP 8.5.4 a servi à la validation ;
-la résolution Composer cible PHP 8.2, sans exécution des tests sur cette version.
+Prérequis : PHP ≥ 8.2, Composer 2 et Git. La suite complète a été exécutée sur
+PHP 8.5.4 et PHP 8.2.36 (CLI en conteneur temporaire sur le même MySQL de test).
 Activer `pdo_mysql`, `ctype`, `iconv`, `intl` (requis pour les dates EasyAdmin),
 les extensions XML de Symfony/PHPUnit (dont DOM, SimpleXML et XMLWriter) et
 `mbstring` pour les tests. OpenSSL est nécessaire pour une utilisation sécurisée
@@ -179,6 +179,9 @@ et le compte sont tous deux `regional_carpooling_test`. Le DSN par défaut
 est non connectable ; avec ce seul DSN, les tests MySQL sont ignorés avec
 un message explicite et le test d'accueil et les tests du modèle continuent.
 Après provisionnement, vérifier que toute la suite s'exécute sans test ignoré.
+Acceptation de phase 5 : **135 tests, 13 034 assertions**, zéro échec et zéro
+test ignoré sur PHP 8.5.4 ; voir le [rapport](docs/VALIDATION_NIVEAU_2.md)
+pour les preuves sur PHP 8.2 et les groupes ciblés.
 Garder le schéma de test migré **vide** pour la suite administrative ;
 les tests y créent leurs données puis les retirent. Pour cibler
 le back-office : `php bin/phpunit tests/Functional/Admin`.
@@ -209,10 +212,13 @@ trajet terminés.
 php bin/phpunit tests/Unit
 php bin/phpunit --filter 'testAdjacentReservationsAndApprovedIntermediateCancellationScenario|testMutualReviewsDeriveRecipientAndProtectUniqueness'
 CARPOOL_CONCURRENCY_EVIDENCE=1 php bin/phpunit tests/Integration/ConcurrentBookingTest.php
+CARPOOL_CONCURRENCY_EVIDENCE=1 php bin/phpunit --group concurrency --exclude-group stress
+CARPOOL_CONCURRENCY_EVIDENCE=1 php bin/phpunit --group stress
 ```
 
-Le dernier test lance deux processus PHP indépendants (`proc_open`) sur la
-base MySQL de test et vérifie les écritures réellement committées. Garder
+Les tests concurrents lancent des processus PHP indépendants (`proc_open`)
+et lisent les écritures committées depuis une autre connexion MySQL. Le groupe
+`stress` est un test de correction local, pas un benchmark de production. Garder
 le compte et le schéma de test isolés. Voir les [règles métier](docs/REGLES_METIER.md)
 et la [frontière transactionnelle](docs/TRANSACTIONS.md).
 
@@ -228,15 +234,16 @@ et la [frontière transactionnelle](docs/TRANSACTIONS.md).
 - `tests/Unit/`, `tests/Integration/`, `tests/Functional/` : tests du modèle, de
   MySQL, des fixtures et de l'accueil.
 - `docs/` : [ERD et modèle](docs/MODELE.md), [décisions](docs/DECISIONS.md) et
-  [journal de phase 4](docs/ai/phase-04-business-logic.md).
+  [rapport de validation niveau 2](docs/VALIDATION_NIVEAU_2.md),
+  [trace IA de phase 5](docs/ai/phase-05-advanced-validation.md).
 
 ### Limites et suite
 
 Les services ne sont pas exposés par des formulaires publics ; pas de recherche,
 d’authentification publique, d’intégrations externes ni de déploiement complet.
-La phase 5 étendra les scénarios de concurrence, de charge et de régression.
-L’idempotence des demandes clients n’est pas encore garantie. L’exécution
-native PHP 8.2 n’a pas été vérifiée durant la phase 4.
+Aucun débit de production n’a été mesuré. L’idempotence des demandes n’est
+**pas implémentée** et doit être validée avant toute mutation publique de
+réservation (phase 7, [ADR-025](docs/DECISIONS.md#adr-025--idempotence-avant-réservation-publique)).
 
 La livraison devra conserver l'historique public et inclure une note
 conceptuelle d'une page en PDF. Le déploiement complet et `INSTALL.md`
