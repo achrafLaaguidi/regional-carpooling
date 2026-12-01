@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""Acceptance probe for a disposable, fresh Docker Compose demonstration."""
+import http.cookiejar
+import json
+import os
+import re
+import subprocess
+import uuid
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import urlencode, urlsplit
+from urllib.request import HTTPCookieProcessor, Request, build_opener
+
+os.chdir(Path(__file__).absolute().parent.parent)
+PROJECT = os.environ.get("COMPOSE_PROJECT_NAME", "")
+if not PROJECT.startswith("carpool-verify-"):
+    raise SystemExit("Use a fresh disposable COMPOSE_PROJECT_NAME=carpool-verify-…")
+if os.environ.get("MAP_ALLOWED_HOSTS") != "" or os.environ.get("MAP_TILE_URL") != "":
+    raise SystemExit("Run the probe with MAP_ALLOWED_HOSTS='' and MAP_TILE_URL=''.")
+PORT = int(os.environ.get("APP_PORT", "8080"))
+BASE = f"http://localhost:{PORT}"
+config = dict(
+    line.strip().split("=", 1)
+    for line in Path(".docker-local/initialize.env").read_text().splitlines()
+    if line and not line.startswith("#")
+)
+if config.get("DEPLOY_DEMO") != "1":
+    raise SystemExit("The probe requires a disposable --demo configuration.")
+
+
+def command(*args):
+    return subprocess.check_output(args, text=True, stderr=subprocess.PIPE).strip()
+
+
+def compose(*args):
+    return command("docker", "compose", *args)
+
+
+def sql(query):
+    return compose(
+        "exec", "-T", "db", "sh", "-ec",
+        'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql -u "$MYSQL_USER" "$MYSQL_DATABASE" --batch --skip-column-names -e "$1"',
+        "verify", query,
+    )
+
+
+class Forms(HTMLParser):
+    def __init__(self, html):
+        super().__init__()
+        self.forms = []
+        self.current = None
+        self.feed(html)
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "form":
+            self.current = (attrs.get("action", ""), {})
+            self.forms.append(self.current)
+        elif tag == "input" and self.current is not None and "name" in attrs:
+            self.current[1][attrs["name"]] = attrs.get("value", "")
+
+    def handle_endtag(self, tag):
+        if tag == "form":
+            self.current = None
+
+
+def form(html, path):
+    return next(fields for action, fields in Forms(html).forms if urlsplit(action).path == path)
+
+
+def browser():
+    # This probe is restricted to localhost. Emulate the browser's loopback
+    # exception for Secure cookies; production cookies stay Secure.
+    jar = http.cookiejar.CookieJar(http.cookiejar.DefaultCookiePolicy(secure_protocols=("https", "http")))
+    return build_opener(HTTPCookieProcessor(jar)), jar
+
+
+def request(client, path, data=None):
+    if not path.startswith("/") or path.startswith("//"):
+        raise RuntimeError("Non-local URL in smoke test")
+    payload = None if data is None else urlencode(data).encode()
+    with client.open(Request(BASE + path, data=payload), timeout=10) as response:
+        return urlsplit(response.geturl()).path, response.read().decode()
+
+
+def login(path, email, password, expected):
+    client, jar = browser()
+    _, page = request(client, path)
+    body = form(page, path)
+    body.update({"_username": email, "_password": password})
+    target, page = request(client, path, body)
+    assert target == expected, "Authentication did not redirect to the expected page"
+    assert any(cookie.secure for cookie in jar), "Secure session cookie not observed"
+    return client, page
+
+
+def snapshot():
+    return sql(
+        "SELECT b.id, b.reference, b.status, b.total_price_cents, p.id, p.status, p.amount_cents "
+        "FROM booking b JOIN payment p ON p.booking_id=b.id ORDER BY b.id;"
+        "SELECT id,email,password FROM app_user ORDER BY id;"
+        "SELECT booking_id FROM booking_request ORDER BY booking_id;"
+    )
+
+
+assert sql("SELECT DATABASE(),COUNT(*) FROM booking") == "regional_carpooling_demo\t11"
+assert sql("SELECT COUNT(*) FROM doctrine_migration_versions") == "3"
+guest, _ = browser()
+assert request(guest, "/healthz")[1] == "ok\n"
+assert "Plateforme de covoiturage régional" in request(guest, "/")[1]
+assert "Espace conducteur" in request(login(
+    "/connexion", "voyageur01@example.test", config["DEMO_DRIVER_PASSWORD"], "/compte",
+)[0], "/conducteur")[1]
+member, _ = login("/connexion", "voyageur05@example.test", config["DEMO_PASSENGER_PASSWORD"], "/compte")
+assert "Mes réservations" in request(member, "/passager")[1]
+assert "Administration" in login(
+    "/admin/login", config["DEMO_ADMIN_EMAIL"], config["DEMO_ADMIN_PASSWORD"], "/admin",
+)[1]
+print("PASS home, health and three authenticated dashboards")
+
+trip, boarding, alighting, origin, destination, day = sql(
+    "SELECT t.id,a.id,b.id,a.city_id,b.city_id,DATE(a.scheduled_departure_at) "
+    "FROM trip t JOIN trip_stop a ON a.trip_id=t.id AND a.position=0 "
+    "JOIN trip_stop b ON b.trip_id=t.id AND b.position=1 "
+    "JOIN app_user u ON u.id=t.driver_id WHERE u.email='voyageur03@example.test' AND t.status='published' LIMIT 1"
+).split("\t")
+query = urlencode({"trip_search[origin]": origin, "trip_search[destination]": destination,
+                   "trip_search[date]": day, "trip_search[seats]": 1})
+assert f"/trajets/{trip}?" in request(guest, "/trajets?" + query)[1]
+book_url = f"/trajets/{trip}/reserver"
+_, page = request(member, f"/trajets/{trip}?from={boarding}&to={alighting}&quantity=1")
+assert "Tracé routier indisponible" in page and "Paiement simulé" in page
+data = form(page, book_url)
+data["booking[operationId]"] = str(uuid.uuid4())
+result, page = request(member, book_url, data)
+assert re.fullmatch("/passager/reservations/[0-9]+", result) and "Paiement simulé : Payé" in page
+assert request(member, book_url, data)[0] == result
+assert sql("SELECT COUNT(*) FROM booking") == "12"
+assert sql("SELECT COUNT(*) FROM booking WHERE reference LIKE 'DEMO-%'") == "11"
+assert sql("SELECT COUNT(*) FROM booking_request") == "1"
+
+owner, _ = login("/connexion", "voyageur01@example.test", config["DEMO_DRIVER_PASSWORD"], "/compte")
+owned = sql(
+    "SELECT t.id FROM trip t JOIN app_user u ON u.id=t.driver_id "
+    "WHERE u.email='voyageur01@example.test' AND t.status='published' LIMIT 1"
+)
+preview_url = f"/conducteur/trajets/{owned}/itineraire"
+_, preview = request(owner, preview_url)
+_, preview = request(owner, preview_url, form(preview, preview_url))
+assert "Le service routier est indisponible" in preview and "Marrakech" in preview
+print("PASS search, payment/booking replay, and offline itinerary")
+
+assert compose("exec", "-T", "app", "php", "-r",
+               'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION.":".getenv("APP_ENV").":".getenv("APP_DEBUG");') == "8.2:prod:0"
+compose("exec", "-T", "app", "sh", "-ec",
+        'test "$(id -u)" -ne 0 && test ! -d vendor/phpunit && test ! -d vendor/doctrine/doctrine-fixtures-bundle'
+        ' && test -f public/vendor/leaflet/LICENSE')
+db = compose("ps", "-q", "db")
+assert not any(json.loads(command("docker", "inspect", "--format", "{{json .NetworkSettings.Ports}}", db)).values())
+print("PASS non-root, debug off, no development dependencies, no published MySQL port")
+
+before = snapshot()
+compose("run", "--rm", "init")
+assert snapshot() == before
+compose("restart", "db", "app")
+compose("up", "-d", "--wait", "--no-build")
+assert request(guest, "/healthz")[1] == "ok\n" and snapshot() == before
+print("PASS repeat initialization and restart preserve data")
