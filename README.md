@@ -37,10 +37,10 @@ publier les originaux.
 
 Prérequis : PHP ≥ 8.2, Composer 2 et Git. PHP 8.5.4 a servi à la validation ;
 la résolution Composer cible PHP 8.2, sans exécution des tests sur cette version.
-Activer `pdo_mysql`, `ctype`, `iconv`, les extensions XML de Symfony/PHPUnit
-(dont DOM, SimpleXML et XMLWriter) et `mbstring` pour les tests. OpenSSL est
-nécessaire pour une utilisation sécurisée de Composer ; `intl`, `curl` et
-`zip` sont recommandées. La CLI Symfony est facultative.
+Activer `pdo_mysql`, `ctype`, `iconv`, `intl` (requis pour les dates EasyAdmin),
+les extensions XML de Symfony/PHPUnit (dont DOM, SimpleXML et XMLWriter) et
+`mbstring` pour les tests. OpenSSL est nécessaire pour une utilisation sécurisée
+de Composer ; `curl` et `zip` sont recommandées. La CLI Symfony est facultative.
 
 ```bash
 composer install
