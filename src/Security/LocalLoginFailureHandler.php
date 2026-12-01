@@ -10,9 +10,9 @@ use Symfony\Component\Security\Core\Exception\{AuthenticationException, BadCrede
 use Symfony\Component\Security\Http\Authentication\AuthenticationFailureHandlerInterface;
 use Symfony\Component\Security\Http\SecurityRequestAttributes;
 
-final class AdminLoginFailureHandler implements AuthenticationFailureHandlerInterface
+final class LocalLoginFailureHandler implements AuthenticationFailureHandlerInterface
 {
-    public function __construct(private readonly UrlGeneratorInterface $urls)
+    public function __construct(private readonly UrlGeneratorInterface $urls, private readonly string $loginRoute)
     {
     }
 
@@ -20,6 +20,6 @@ final class AdminLoginFailureHandler implements AuthenticationFailureHandlerInte
     {
         $request->getSession()->set(SecurityRequestAttributes::AUTHENTICATION_ERROR, new BadCredentialsException());
 
-        return new RedirectResponse($this->urls->generate('admin_login'));
+        return new RedirectResponse($this->urls->generate($this->loginRoute));
     }
 }

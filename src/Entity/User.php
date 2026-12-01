@@ -114,6 +114,15 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         $this->updatedAt = $at;
     }
 
+    /** Keep Symfony's password-change check without storing the full hash in the session. */
+    public function __serialize(): array
+    {
+        $data = (array) $this;
+        $data["\0".self::class."\0password"] = $this->password === null ? null : hash('crc32c', $this->password);
+
+        return $data;
+    }
+
     public function eraseCredentials(): void
     {
         // The account does not store transient plaintext credentials.

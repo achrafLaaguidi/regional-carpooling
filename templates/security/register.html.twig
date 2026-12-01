@@ -1,0 +1,17 @@
+{% extends 'public.html.twig' %}
+{% block title %}Inscription — Covoiturage régional{% endblock %}
+
+{% block content %}
+    <section class="panel">
+        <h1>Créer un compte</h1>
+        <p>Le même compte vous permet d’être conducteur et passager.</p>
+        {% if limited|default(false) %}
+            <p class="notice" role="alert">Trop de demandes. Réessayez dans un instant.</p>
+        {% endif %}
+        {{ form_start(form) }}
+            {{ form_widget(form) }}
+            <button type="submit">Créer mon compte</button>
+        {{ form_end(form) }}
+        <p>Vous avez déjà un compte ? <a href="{{ path('app_login') }}">Connectez-vous</a>.</p>
+    </section>
+{% endblock %}

@@ -1,0 +1,27 @@
+{% extends 'public.html.twig' %}
+{% block title %}Connexion — Covoiturage régional{% endblock %}
+
+{% block content %}
+    <section class="panel">
+        <h1>Se connecter</h1>
+        {% for message in app.flashes('notice') %}
+            <p class="notice" role="status">{{ message }}</p>
+        {% endfor %}
+        {% if failed %}
+            <p class="notice" role="alert">Connexion impossible. Vérifiez vos identifiants ou réessayez plus tard.</p>
+        {% endif %}
+        <form action="{{ path('app_login') }}" method="post">
+            <div>
+                <label for="public-email">Adresse e-mail</label>
+                <input id="public-email" type="email" name="_username" value="{{ last_username }}" maxlength="180" autocomplete="username" required>
+            </div>
+            <div>
+                <label for="public-password">Mot de passe</label>
+                <input id="public-password" type="password" name="_password" autocomplete="current-password" required>
+            </div>
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('public_authenticate') }}">
+            <button type="submit">Se connecter</button>
+        </form>
+        <p>Pas encore de compte ? <a href="{{ path('app_register') }}">Inscrivez-vous</a>.</p>
+    </section>
+{% endblock %}

@@ -1,0 +1,31 @@
+{% extends 'base.html.twig' %}
+
+{% block stylesheets %}
+    <link rel="stylesheet" href="{{ asset('styles/public.css') }}">
+{% endblock %}
+
+{% block body %}
+    <header class="site-header">
+        <nav class="site-width" aria-label="Navigation principale">
+            <a class="site-name" href="{{ path('app_home') }}">Covoiturage régional</a>
+            <div class="site-links">
+                {% if app.user %}
+                    <a href="{{ path('app_account') }}">Mon compte</a>
+                    {% if is_granted('ROLE_ADMIN') %}
+                        <a href="{{ path('admin_dashboard') }}">Administration</a>
+                    {% endif %}
+                    <form action="{{ path('app_logout') }}" method="post">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('public_logout') }}">
+                        <button type="submit" class="link-button">Se déconnecter</button>
+                    </form>
+                {% else %}
+                    <a href="{{ path('app_login') }}">Se connecter</a>
+                    <a href="{{ path('app_register') }}">Créer un compte</a>
+                {% endif %}
+            </div>
+        </nav>
+    </header>
+    <main class="site-width">
+        {% block content %}{% endblock %}
+    </main>
+{% endblock %}

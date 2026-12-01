@@ -20,7 +20,19 @@ services:
     # this creates a service per class whose id is the fully-qualified class name
     App\:
         resource: '../src/'
-        exclude: '../src/DataFixtures/'
+        exclude:
+            - '../src/DataFixtures/'
+            - '../src/Security/LocalLoginFailureHandler.php'
+
+    app.security.admin_login_failure:
+        class: App\Security\LocalLoginFailureHandler
+        arguments:
+            $loginRoute: admin_login
+
+    app.security.public_login_failure:
+        class: App\Security\LocalLoginFailureHandler
+        arguments:
+            $loginRoute: app_login
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones

@@ -4,13 +4,13 @@ security:
     password_hashers:
         App\Entity\User: auto
     providers:
-        admin_users:
+        account_users:
             entity: { class: App\Entity\User }
     firewalls:
         admin:
             pattern: '^/admin(?:/|$)'
             lazy: true
-            provider: admin_users
+            provider: account_users
             form_login:
                 login_path: admin_login
                 check_path: admin_login
@@ -18,7 +18,7 @@ security:
                 csrf_token_id: admin_authenticate
                 default_target_path: admin_dashboard
                 always_use_default_target_path: true
-                failure_handler: App\Security\AdminLoginFailureHandler
+                failure_handler: app.security.admin_login_failure
             logout:
                 path: admin_logout
                 target: admin_login
@@ -28,9 +28,31 @@ security:
             login_throttling:
                 max_attempts: 5
                 interval: '1 minute'
+        public_site:
+            lazy: true
+            provider: account_users
+            form_login:
+                login_path: app_login
+                check_path: app_login
+                enable_csrf: true
+                csrf_token_id: public_authenticate
+                default_target_path: app_account
+                always_use_default_target_path: true
+                failure_handler: app.security.public_login_failure
+            logout:
+                path: app_logout
+                target: app_home
+                enable_csrf: true
+                csrf_token_id: public_logout
+                invalidate_session: true
+            login_throttling:
+                max_attempts: 5
+                interval: '1 minute'
     access_control:
         - { path: '^/admin/login$', roles: PUBLIC_ACCESS }
         - { path: '^/admin(?:/|$)', roles: ROLE_ADMIN }
+        - { path: '^/compte(?:/|$)', roles: ROLE_USER }
+        - { path: '^/(?:connexion|inscription)$', roles: PUBLIC_ACCESS }
 
 when@test:
     security:
