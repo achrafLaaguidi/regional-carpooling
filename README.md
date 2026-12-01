@@ -10,9 +10,9 @@ réservations concurrentes.
 
 ## État du projet
 
-La **phase 5** valide les services transactionnels livrés en phase 4 :
-disponibilité et prix par portion, réservation et paiement simulé, annulations,
-cycle des trajets et avis. Le back-office EasyAdmin sur `/admin` reste opérationnel. Les
+La **phase 6** livre l’inscription, la connexion et le profil publics sans
+ouvrir la recherche ou les réservations. La phase 5 a validé les services
+transactionnels et le back-office EasyAdmin sur `/admin` reste opérationnel. Les
 trois sources officielles Markdown ont été consultées localement, sans
 publier les originaux.
 
@@ -20,7 +20,7 @@ publier les originaux.
 | --- | --- |
 | 1 — Modéliser | Terminé côté implémentation : schéma, migration, données et gestion administrative des objets principaux |
 | 2 — Faire respecter les règles | Terminé et validé en interne — [preuves et limites](docs/VALIDATION_NIVEAU_2.md). Pas de note officielle EMC. |
-| 3 — En faire un produit | Non terminé : accueil public et administration ; comptes publics, recherche et tableaux de bord à faire |
+| 3 — En faire un produit | Partiel : comptes publics et profil éditable ; recherche, réservations, tableaux de bord et profils avec avis à faire. |
 | 4 — S’ouvrir au monde | Non commencé : coordonnées et distances seulement modélisées |
 | 5 — Livrer | Non terminé : Compose MySQL de développement uniquement |
 
@@ -29,7 +29,7 @@ publier les originaux.
 - **Pile demandée :** PHP ≥ 8.2, Symfony 7.4, MySQL 8, Doctrine ORM et Migrations,
   Git et dépôt GitHub public.
 - **Dans le socle :** Twig, composants Symfony Form, Validator et Security,
-  PHPUnit, Symfony BrowserKit et EasyAdmin ; authentification administrateur uniquement.
+  PHPUnit, Symfony BrowserKit et EasyAdmin ; authentifications publique et administrative séparées.
 - **Reportés :** Bootstrap pour le site public, HttpClient, AssetMapper si utile, Docker
   Compose pour le déploiement et GitHub Actions pour l'intégration continue.
 
@@ -129,6 +129,38 @@ jour du chargement ; coordonnées et distances approximatives, non vérifiées
 par une API. Mots de passe aléatoires hachés avec Symfony ; ces comptes ne fournissent
 pas d’accès au back-office.
 
+## Comptes publics et démonstration
+
+Depuis l’accueil, créer un compte via `/inscription`, se connecter via
+`/connexion` et modifier son prénom ou son nom dans `/compte`. Le compte
+est le même pour conduire ou voyager ; le rôle `ROLE_USER` ne donne pas
+accès à l’administration. L’adresse e-mail est en lecture seule dans le
+profil. La déconnexion est un formulaire POST protégé par CSRF.
+
+Pour préparer des accès fictifs en **développement**, créer des comptes
+dédiés, distincts de ceux des fixtures existantes :
+
+```bash
+php bin/console app:member:create conducteur-local@example.test
+php bin/console app:member:create passager-local@example.test
+php bin/console app:admin:create gestionnaire-local@example.test
+```
+
+Les commandes sont interactives : saisir et confirmer des mots de passe
+distincts dans un terminal (saisie masquée, jamais en argument). Les deux
+comptes membres ont le même rôle et utilisent `/connexion` ; l’administrateur
+se connecte séparément sur `/admin/login`. Les commandes refusent les
+adresses existantes, ne changent ni rôle ni mot de passe d’un compte existant,
+et ne rattachent pas ces nouveaux comptes aux réservations de démo. Ne pas
+exécuter ces exemples en production ni partager les mots de passe.
+
+En production, servir l’application en HTTPS : le cookie de session est
+`Secure`, `HttpOnly` et `SameSite=Lax`. Configurer les hôtes et proxies
+de confiance au déploiement. Les deux zones gardent des identités distinctes
+dans la session Symfony ; une déconnexion invalide la session entière.
+L’inscription ne vérifie pas la possession de l’adresse et aucun mécanisme
+de récupération du mot de passe n’est fourni. Voir [ADR-027](docs/DECISIONS.md#adr-027--comptes-publics-et-séparation-des-sessions).
+
 ## Administration
 
 Après migration (et chargement facultatif des fixtures), créer un compte
@@ -183,8 +215,9 @@ Acceptation de phase 5 : **135 tests, 13 034 assertions**, zéro échec et zéro
 test ignoré sur PHP 8.5.4 ; voir le [rapport](docs/VALIDATION_NIVEAU_2.md)
 pour les preuves sur PHP 8.2 et les groupes ciblés.
 Garder le schéma de test migré **vide** pour la suite administrative ;
-les tests y créent leurs données puis les retirent. Pour cibler
-le back-office : `php bin/phpunit tests/Functional/Admin`.
+les tests y créent leurs données puis les retirent. Pour cibler le back-office : `php bin/phpunit tests/Functional/Admin`.
+Pour cibler les comptes publics : `php bin/phpunit --filter
+'PublicAuthenticationTest|ConcurrentRegistrationTest|CreateMemberCommandTest'`.
 
 ## Règles transactionnelles
 
@@ -239,8 +272,9 @@ et la [frontière transactionnelle](docs/TRANSACTIONS.md).
 
 ### Limites et suite
 
-Les services ne sont pas exposés par des formulaires publics ; pas de recherche,
-d’authentification publique, d’intégrations externes ni de déploiement complet.
+Les services de trajet et de réservation ne sont pas exposés par des formulaires
+publics ; pas de recherche, de tableaux de bord, d’intégrations externes ni de
+déploiement complet.
 Aucun débit de production n’a été mesuré. L’idempotence des demandes n’est
 **pas implémentée** et doit être validée avant toute mutation publique de
 réservation (phase 7, [ADR-025](docs/DECISIONS.md#adr-025--idempotence-avant-réservation-publique)).
