@@ -1,0 +1,76 @@
+name: Symfony CI
+
+on:
+    push:
+        branches: [master]
+    pull_request:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: ci-${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    test-and-build:
+        runs-on: ubuntu-24.04
+        timeout-minutes: 30
+        services:
+            mysql:
+                image: mysql:8.4@sha256:8c233bad33d520a7aae1c1e619c3a9775f4a1ba2d463d692fada04ec7f40be00
+                env:
+                    MYSQL_DATABASE: regional_carpooling_test
+                    MYSQL_USER: regional_carpooling_test
+                    # Disposable per-run values for this isolated service. Never use outside CI.
+                    MYSQL_PASSWORD: ci-test-${{ github.run_id }}-${{ github.run_attempt }}
+                    MYSQL_ROOT_PASSWORD: ci-root-${{ github.run_id }}-${{ github.run_attempt }}
+                    MYSQL_ROOT_HOST: localhost
+                ports:
+                    - 3306/tcp
+                options: >-
+                    --health-cmd "mysqladmin ping -h 127.0.0.1 --silent"
+                    --health-interval 3s --health-timeout 3s --health-retries 30
+        steps:
+            - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+              with:
+                  persist-credentials: false
+            - uses: shivammathur/setup-php@accd6127cb78bee3e8082180cb391013d204ef9f # 2.37.0
+              with:
+                  php-version: '8.2'
+                  extensions: ctype, iconv, intl, mbstring, pdo_mysql, dom, xml, simplexml, xmlwriter
+                  tools: composer:v2
+                  coverage: none
+            - id: composer-cache
+              run: echo "directory=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+            - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+              with:
+                  path: ${{ steps.composer-cache.outputs.directory }}
+                  key: ${{ runner.os }}-php82-composer-${{ hashFiles('composer.lock') }}
+                  restore-keys: ${{ runner.os }}-php82-composer-
+            - name: Validate and install locked dependencies
+              run: |
+                  composer validate --strict
+                  composer install --no-interaction --no-progress --prefer-dist
+                  composer check-platform-reqs
+                  composer audit --locked --no-interaction
+            - name: Lint, migrate and run PHPUnit on isolated MySQL
+              env:
+                  MYSQL_PORT: ${{ job.services.mysql.ports[3306] }}
+                  TEST_PASSWORD: ci-test-${{ github.run_id }}-${{ github.run_attempt }}
+                  APP_ENV: test
+              run: |
+                  echo "::add-mask::$TEST_PASSWORD"
+                  export TEST_DATABASE_URL="mysql://regional_carpooling_test:$TEST_PASSWORD@127.0.0.1:$MYSQL_PORT/regional_carpooling_test"
+                  php bin/console lint:container
+                  php bin/console lint:yaml config/
+                  php bin/console lint:twig templates/
+                  php bin/console dbal:run-sql --force-fetch "SELECT DATABASE(), CURRENT_USER()" | grep -E 'regional_carpooling_test[[:space:]]+regional_carpooling_test@'
+                  php bin/console doctrine:migrations:migrate --no-interaction
+                  php bin/console doctrine:schema:validate
+                  php bin/phpunit
+            - name: Build runtime image and validate Compose
+              run: |
+                  docker build --target runtime -t regional-carpooling-ci .
+                  bin/setup-docker --demo
+                  docker compose config --quiet
