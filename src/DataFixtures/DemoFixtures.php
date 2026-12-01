@@ -200,6 +200,9 @@ final class DemoFixtures extends Fixture
         }
 
         foreach ($manager->getMetadataFactory()->getAllMetadata() as $metadata) {
+            if ($metadata->getTableName() === 'map_provider_quota') {
+                continue; // Seeded infrastructure state, not demonstration data.
+            }
             $table = $db->quoteSingleIdentifier($metadata->getTableName());
             if ($db->fetchOne('SELECT 1 FROM '.$table.' LIMIT 1') !== false) {
                 throw new \RuntimeException('Demonstration data requires an empty domain schema; nothing was loaded.');

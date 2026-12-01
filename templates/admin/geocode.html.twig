@@ -1,0 +1,20 @@
+{% extends 'base.html.twig' %}
+{% block title %}Géocoder une ville — Administration{% endblock %}
+{% block body %}
+<main>
+    <h1>Géocoder {{ city.name }}</h1>
+    {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+    {% if message is defined %}<p role="status">{{ message }}</p>{% endif %}
+    {% if city.latitude is null and message is not defined %}
+        <p>Une recherche ponctuelle est envoyée à Nominatim, limitée au Maroc. Les coordonnées existantes ne sont jamais remplacées.</p>
+        <form method="post">
+            <input type="hidden" name="_token" value="{{ csrf_token('city_geocode_' ~ city.id) }}">
+            <button type="submit">Résoudre les coordonnées</button>
+        </form>
+    {% elseif city.latitude is not null %}
+        <p>Cette ville possède déjà des coordonnées.</p>
+    {% endif %}
+    <p>Données © <a href="https://www.openstreetmap.org/copyright">contributeurs OpenStreetMap</a> · <a href="https://operations.osmfoundation.org/policies/nominatim/">Politique Nominatim</a></p>
+    <p><a href="{{ path('admin_manage_city', {id: city.id}) }}">Revenir à la ville</a></p>
+</main>
+{% endblock %}

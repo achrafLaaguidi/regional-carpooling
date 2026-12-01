@@ -37,6 +37,7 @@ final class CityCrudController extends AbstractDomainCrudController
     {
         parent::configureActions($actions);
         $this->createLink($actions, 'admin_manage_city_new', 'Ajouter une ville');
+        $this->entityLink($actions, 'geocode_missing', 'admin_city_geocode', 'Géocoder les coordonnées manquantes', static fn (City $city): bool => $city->getLatitude() === null);
         $this->entityLink($actions, 'safe_edit', 'admin_manage_city', 'Modifier');
         $this->entityLink($actions, 'remove', 'admin_remove_city_confirm', 'Supprimer');
 

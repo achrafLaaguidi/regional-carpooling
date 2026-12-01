@@ -23,6 +23,13 @@ services:
         exclude:
             - '../src/DataFixtures/'
             - '../src/Security/LocalLoginFailureHandler.php'
+            - '../src/Geo/MapFailure.php'
+
+    App\Geo\ProviderGate: '@App\Geo\MySqlProviderGate'
+
+    app.geo.public_http:
+        class: Symfony\Component\HttpClient\NoPrivateNetworkHttpClient
+        arguments: ['@http_client']
 
     app.security.admin_login_failure:
         class: App\Security\LocalLoginFailureHandler

@@ -32,9 +32,9 @@ final class DomainSchemaTest extends MySqlTestCase
              WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME <> 'doctrine_migration_versions' ORDER BY TABLE_NAME",
         );
         self::assertSame(array_fill_keys([
-            'app_user', 'booking', 'booking_request', 'city', 'payment', 'review', 'trip', 'trip_segment', 'trip_stop', 'vehicle',
+            'app_user', 'booking', 'booking_request', 'city', 'map_provider_quota', 'payment', 'review', 'trip', 'trip_segment', 'trip_stop', 'vehicle',
         ], 'InnoDB'), $tables);
-        self::assertSame(2, (int) $this->db->fetchOne('SELECT COUNT(*) FROM doctrine_migration_versions'));
+        self::assertSame(3, (int) $this->db->fetchOne('SELECT COUNT(*) FROM doctrine_migration_versions'));
         $checks = $this->db->fetchFirstColumn(
             "SELECT CONSTRAINT_NAME FROM information_schema.TABLE_CONSTRAINTS
              WHERE TABLE_SCHEMA = DATABASE() AND CONSTRAINT_TYPE = 'CHECK' AND ENFORCED = 'YES'
