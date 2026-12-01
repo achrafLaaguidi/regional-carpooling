@@ -79,7 +79,7 @@ abstract class CommittedBusinessTestCase extends KernelTestCase
     }
 
     /** @return array{trip: int, driver: int, riders: list<int>, cities: list<int>, vehicle: int, stops: list<int>} */
-    protected function fixture(int $capacity = 2, int $firstPrice = 7500, int $secondPrice = 6000, bool $publish = true, bool $complete = true): array
+    protected function fixture(int $capacity = 2, int $firstPrice = 7500, int $secondPrice = 6000, bool $publish = true, bool $complete = true, int $stopCount = 3, int $riderCount = 3): array
     {
         $tag = bin2hex(random_bytes(6));
         $created = new DateTimeImmutable('2026-12-01T08:00:00Z');
@@ -87,29 +87,35 @@ abstract class CommittedBusinessTestCase extends KernelTestCase
         $people = $cities = [];
         $hash = password_hash(bin2hex(random_bytes(16)), PASSWORD_BCRYPT, ['cost' => 4]);
 
-        for ($number = 0; $number < 4; ++$number) {
+        for ($number = 0; $number <= $riderCount; ++$number) {
             $person = new User('Membre', 'Fictif', "biz-$tag-$number@example.test", $created, $number === 3 ? ['ROLE_ADMIN'] : []);
             $person->setPasswordHash($hash, $created);
             $this->em->persist($people[] = $person);
         }
-        foreach (['Agadir', 'Marrakech', 'Casablanca'] as $name) {
+        foreach (array_slice(['Agadir', 'Marrakech', 'Casablanca', 'Rabat', 'Kenitra', 'Tanger'], 0, $stopCount) as $name) {
             $this->em->persist($cities[] = new City($name, strtolower($name).'-'.$tag));
         }
         $this->em->persist($vehicle = new Vehicle($people[0], 'Dacia', 'Logan', 'Gris', 'BIZ'.$tag, $capacity, $created));
         $this->em->persist($trip = new Trip($people[0], $vehicle, $capacity, $created));
-        $this->em->persist($a = $trip->addStop($cities[0], null, $departure));
-        $this->em->persist($b = $trip->addStop($cities[1], $departure->modify('+2 hours 45 minutes'), $departure->modify('+3 hours')));
-        $this->em->persist($c = $trip->addStop($cities[2], $departure->modify('+6 hours'), null));
-        $this->em->persist($trip->addSegment($a, $b, $firstPrice));
-        if ($complete) {
-            $this->em->persist($trip->addSegment($b, $c, $secondPrice));
+        $stops = [];
+        foreach ($cities as $index => $city) {
+            $scheduled = $departure->modify(sprintf('+%d hours', 3 * $index));
+            $arrival = match (true) {
+                $index === 0 => null,
+                $index === $stopCount - 1 => $scheduled,
+                default => $scheduled->modify('-15 minutes'),
+            };
+            $this->em->persist($stops[] = $trip->addStop($city, $arrival, $index === $stopCount - 1 ? null : $scheduled));
+            if ($index > 0 && ($complete || $index === 1)) {
+                $this->em->persist($trip->addSegment($stops[$index - 1], $stops[$index], $index === 1 ? $firstPrice : $secondPrice));
+            }
         }
         $this->em->flush();
         $fixture = [
             'trip' => $trip->getId(), 'driver' => $people[0]->getId(), 'vehicle' => $vehicle->getId(),
             'cities' => array_map(static fn (City $city): int => $city->getId(), $cities),
             'riders' => array_map(static fn (User $user): int => $user->getId(), array_slice($people, 1)),
-            'stops' => [$a->getId(), $b->getId(), $c->getId()],
+            'stops' => array_map(static fn ($stop): int => $stop->getId(), $stops),
         ];
         $this->fixtures[] = $fixture;
         if ($publish) {
