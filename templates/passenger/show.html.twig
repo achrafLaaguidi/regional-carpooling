@@ -1,30 +1,57 @@
 {% extends 'public.html.twig' %}
 {% import 'trip/_labels.html.twig' as label %}
+{% block title %}Détail de la réservation — Covoiturage régional{% endblock %}
 {% block content %}
-    <h1>Réservation {{ booking.reference }}</h1>
-    <p>{{ booking.origin }} → {{ booking.destination }} · {{ booking.seat_count }} place(s) · {{ label.booking(booking.status) }}</p>
-    <p>Embarquement le {{ booking.departure|date('d/m/Y H:i', 'Africa/Casablanca') }} · Arrivée le {{ booking.arrival|date('d/m/Y H:i', 'Africa/Casablanca') }} (heure du Maroc)</p>
-    <p>Conducteur : <a href="{{ path('app_member_show', {id: booking.driver_id}) }}">Voir le profil</a></p>
-    <p>Prix confirmé : {{ label.money(booking.total_price_cents) }} · Paiement simulé : {{ label.payment(booking.payment_status) }}.</p>
-    {% if booking.refunded_amount_cents is not null %}<p>Montant remboursé : {{ label.money(booking.refunded_amount_cents) }}.</p>{% endif %}
-    {% if booking.cancellation_reason %}<p>Motif : {{ booking.cancellation_reason }}</p>{% endif %}
-    {% if refund is not null %}
-        <section class="panel">
-            <h2>Annuler cette réservation</h2>
-            <p>Remboursement simulé estimé maintenant : {{ label.money(refund) }}. Le montant est recalculé au moment de l’annulation.</p>
-            <form method="post" action="{{ path('app_passenger_cancel', {id: booking.id}) }}">
-                <input type="hidden" name="_token" value="{{ csrf_token('passenger_cancel_' ~ booking.id) }}">
-                <label for="reason">Motif</label><input id="reason" name="reason" maxlength="255" required>
-                <button type="submit">Annuler la réservation</button>
-            </form>
+    <header class="page-head">
+        <p><a href="{{ path('app_passenger') }}">Mes réservations</a></p>
+        <p class="eyebrow">Réservation {{ booking.reference }}</p>
+        <h1>{{ booking.origin }} → {{ booking.destination }}</h1>
+        <div><span class="badge" data-status="{{ booking.status }}">{{ label.booking(booking.status) }}</span></div>
+    </header>
+    <div class="split">
+        <div class="stack">
+            <section class="card stack">
+                <h2>Votre trajet</h2>
+                <ol class="timeline">
+                    <li><strong>{{ booking.origin }}</strong><time class="time" datetime="{{ booking.departure|date('c', 'Africa/Casablanca') }}">Embarquement le {{ booking.departure|date('d/m/Y H:i', 'Africa/Casablanca') }}</time></li>
+                    <li><strong>{{ booking.destination }}</strong><time class="time" datetime="{{ booking.arrival|date('c', 'Africa/Casablanca') }}">Arrivée le {{ booking.arrival|date('d/m/Y H:i', 'Africa/Casablanca') }}</time></li>
+                </ol>
+                <dl class="fact-list">
+                    <div><dt>Places</dt><dd>{{ booking.seat_count }}</dd></div>
+                    <div><dt>Conducteur</dt><dd><a href="{{ path('app_member_show', {id: booking.driver_id}) }}">Voir le profil</a></dd></div>
+                </dl>
+                <div class="actions">
+                    {% if booking.trip_status == 'published' %}<a class="btn btn-secondary" href="{{ path('app_trip_show', {id: booking.trip_id}) }}">Voir le trajet</a>{% endif %}
+                    {% if reviewable %}<a class="btn" href="{{ path('app_review', {id: booking.id}) }}">Laisser un avis</a>{% endif %}
+                </div>
+            </section>
+            {% if refund is not null %}
+                <section class="card stack">
+                    <h2>Annuler cette réservation</h2>
+                    <p class="note">Remboursement simulé estimé maintenant : {{ label.money(refund) }}. Le montant est recalculé au moment de l’annulation.</p>
+                    <form class="form-flow" method="post" action="{{ path('app_passenger_cancel', {id: booking.id}) }}">
+                        <input type="hidden" name="_token" value="{{ csrf_token('passenger_cancel_' ~ booking.id) }}">
+                        <div class="form-row"><label for="reason">Motif</label><input id="reason" name="reason" maxlength="255" required></div>
+                        <button class="btn-danger justify-self-start" type="submit">Annuler la réservation</button>
+                    </form>
+                </section>
+            {% elseif booking.status == 'confirmed' %}
+                <p class="note">Cette réservation ne peut plus être annulée.</p>
+            {% endif %}
+        </div>
+        <section class="card stack">
+            <h2>Paiement simulé</h2>
+            <dl class="booking-summary">
+                <div><dt class="muted text-sm">Prix confirmé</dt><dd class="result-price m-0">{{ label.money(booking.total_price_cents) }}</dd></div>
+                <div><dt class="muted text-sm">Statut du paiement</dt><dd class="m-0"><span class="badge" data-status="{{ booking.payment_status }}">{{ label.payment(booking.payment_status) }}</span></dd></div>
+                {% if booking.refunded_amount_cents is not null %}<div><dt class="muted text-sm">Montant remboursé</dt><dd class="m-0">{{ label.money(booking.refunded_amount_cents) }}</dd></div>{% endif %}
+                {% if booking.cancellation_reason %}<div><dt class="muted text-sm">Motif</dt><dd class="m-0">{{ booking.cancellation_reason }}</dd></div>{% endif %}
+            </dl>
+            <p class="text-sm text-muted">Aucun débit réel.</p>
         </section>
-    {% elseif booking.status == 'confirmed' %}
-        <p>Cette réservation ne peut plus être annulée.</p>
-    {% endif %}
-    {% if reviewable %}<p><a href="{{ path('app_review', {id: booking.id}) }}">Laisser un avis</a></p>{% endif %}
+    </div>
     {% if booking.operation_id %}
         <span hidden data-completed-booking-request="{{ booking.operation_id }}"></span>
         <script src="{{ asset('styles/booking.js') }}" defer></script>
     {% endif %}
-    <p><a href="{{ path('app_passenger') }}">Mes réservations</a>{% if booking.trip_status == 'published' %} · <a href="{{ path('app_trip_show', {id: booking.trip_id}) }}">Voir le trajet</a>{% endif %}</p>
 {% endblock %}

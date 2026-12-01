@@ -2,13 +2,15 @@
 {% block title %}Inscription — Covoiturage régional{% endblock %}
 
 {% block content %}
-    <section class="panel">
+    {% form_theme form 'ui/_form.html.twig' %}
+    <section class="panel stack auth-panel">
+        <p class="eyebrow">Votre espace personnel</p>
         <h1>Créer un compte</h1>
-        <p>Le même compte vous permet d’être conducteur et passager.</p>
+        <p class="subhead">Le même compte vous permet d’être conducteur et passager.</p>
         {% if limited|default(false) %}
             <p class="notice" role="alert">Trop de demandes. Réessayez dans un instant.</p>
         {% endif %}
-        {{ form_start(form) }}
+        {{ form_start(form, {attr: {class: 'form-flow'}}) }}
             {{ form_widget(form) }}
             <button type="submit">Créer mon compte</button>
         {{ form_end(form) }}

@@ -295,3 +295,32 @@ des réponses justifiées sans imposer les réponses ou seuils ci-dessous.
   Composer et installation verrouillée ; audit, migrations, schéma, linters,
   PHPUnit, build Docker et validation Compose. Pas d'appel aux services
   cartographiques ni de publication d'image.
+
+
+## Phase 9.5 — Refonte de l’interface publique
+
+### ADR-034 — Interface Twig et système visuel
+
+- **Statut :** implémentée. Émeraude, fond ivoire, accents ambre et
+  typographie système. Les cartes, frises, pastilles, formulaires, états
+  vides et la pagination s’appuient sur des styles ou partiels communs.
+- **Accessibilité :** navigation mobile clavier avec retour du focus à la
+  fermeture, liens toujours disponibles sans JavaScript, lien d’évitement,
+  erreurs de champ liées via les attributs ARIA du thème Symfony, focus
+  visible et réduction des animations. Pas de dépendance d’interface ni
+  de changement des parcours, protections ou mutations.
+- **Données :** la note publique du conducteur dans les résultats provient
+  d’une seule agrégation en lecture pour les conducteurs de la page. Le
+  calcul, l’ordre et la pagination de la recherche ne changent pas.
+
+### ADR-035 — Tailwind compilé hors du runtime
+
+- **Statut :** implémentée. Tailwind et son CLI sont épinglés à 4.3.5,
+  installés depuis le lock. Les classes sont détectées dans Twig et les
+  JS publics. Le CSS minifié est construit dans une étape Node 24 et copié
+  seul dans les images PHP, avec vérification des sélecteurs et de
+  l’absence de Node/npm dans le runtime par la CI.
+- **Isolation :** pas de Preflight global ni de CDN. Le thème public n’est
+  pas chargé par EasyAdmin ; le CSS d’EasyAdmin et les assets Leaflet restent
+  indépendants. Pour un serveur PHP local sans Docker, générer les styles
+  avant de lancer l’application.

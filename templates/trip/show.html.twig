@@ -1,38 +1,33 @@
 {% extends 'public.html.twig' %}
 {% block title %}Détail du trajet — Covoiturage régional{% endblock %}
 {% block content %}
-    <h1>Détail du trajet</h1>
-    <p>Conducteur : <a href="{{ path('app_member_show', {id: trip.driver.id}) }}">{{ trip.driver }}</a>
-        {% if rating.count %} · {{ rating.average|number_format(1, ',', ' ') }}/5 ({{ rating.count }} avis){% else %} · Aucun avis{% endif %}
-    </p>
-    <p>Véhicule : {{ trip.vehicle.brand }} {{ trip.vehicle.model }} · {{ trip.vehicle.color }}</p>
-    <h2>Itinéraire</h2>
-    {{ include('trip/_itinerary.html.twig') }}
-    {{ include('trip/_map.html.twig') }}
-    <section class="panel">
-        <h2>Votre portion</h2>
-        <form action="{{ path('app_trip_show', {id: trip.id}) }}" method="get">
-            <label for="from">Embarquement</label>
-            <select id="from" name="from">{% for stop in trip.stops|slice(0, -1) %}<option value="{{ stop.id }}"{% if stop.id == from %} selected{% endif %}>{{ stop.city.name }}</option>{% endfor %}</select>
-            <label for="to">Débarquement</label>
-            <select id="to" name="to">{% for stop in trip.stops|slice(1) %}<option value="{{ stop.id }}"{% if stop.id == to %} selected{% endif %}>{{ stop.city.name }}</option>{% endfor %}</select>
-            <label for="quantity">Places</label><input id="quantity" type="number" name="quantity" min="1" max="{{ trip.seatCapacity }}" value="{{ quantity }}">
-            <button type="submit">Calculer le prix</button>
-        </form>
-        {% if error %}<p role="alert">{{ error }}</p>{% endif %}
-        {% if price %}
-            <p>{{ available }} place(s) disponible(s) · <strong>{{ (price.totalPriceCents / 100)|number_format(2, ',', ' ') }} MAD</strong> pour {{ quantity }} place(s).</p>
-        {% endif %}
-        {% if bookingForm %}
-            <p>Paiement simulé. Aucun débit réel.</p>
-            {{ form_start(bookingForm, {attr: {'data-booking-request': ''}}) }}
-                {{ form_widget(bookingForm) }}
-                <button type="submit" disabled>Confirmer la réservation</button>
-            {{ form_end(bookingForm) }}
-            <noscript>JavaScript est nécessaire pour créer un identifiant de réservation unique.</noscript>
-            <script src="{{ asset('styles/booking.js') }}" defer></script>
-        {% elseif not app.user %}
-            <p><a href="{{ path('app_login') }}">Connectez-vous</a> pour réserver un trajet ouvert.</p>
-        {% endif %}
-    </section>
+    <header class="page-head">
+        <p><a href="{{ path('app_trip_search') }}">Retour à la recherche</a></p>
+        <p class="eyebrow">Détail du trajet</p>
+        <h1>{{ (trip.stops|first).city.name }} → {{ (trip.stops|last).city.name }}</h1>
+        <p class="subhead">Consultez les étapes et choisissez votre portion.</p>
+    </header>
+    <div class="split">
+        <div class="stack">
+            <section class="card stack">
+                <h2>Itinéraire</h2>
+                <p class="text-sm text-muted">Horaires : heure du Maroc</p>
+                {{ include('trip/_itinerary.html.twig') }}
+            </section>
+            <section class="card grid gap-4 md:grid-cols-2" aria-label="Conducteur et véhicule">
+                <div class="stack">
+                    <h2>{{ include('ui/_icon.html.twig', {name:'users'}, with_context = false) }} Conducteur</h2>
+                    <p><a href="{{ path('app_member_show', {id: trip.driver.id}) }}">{{ trip.driver }}</a>
+                        <span class="block text-sm text-muted">{% if rating.count %}{{ rating.average|number_format(1, ',', ' ') }}/5 ({{ rating.count }} avis){% else %}Aucun avis{% endif %}</span>
+                    </p>
+                </div>
+                <div class="stack">
+                    <h2>{{ include('ui/_icon.html.twig', {name:'car'}, with_context = false) }} Véhicule</h2>
+                    <p>{{ trip.vehicle.brand }} {{ trip.vehicle.model }} · {{ trip.vehicle.color }}</p>
+                </div>
+            </section>
+            {{ include('trip/_map.html.twig') }}
+        </div>
+        {{ include('trip/_booking_panel.html.twig') }}
+    </div>
 {% endblock %}

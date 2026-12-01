@@ -1,16 +1,42 @@
 {% extends 'public.html.twig' %}
 {% import 'trip/_labels.html.twig' as label %}
+{% block title %}Mes réservations — Covoiturage régional{% endblock %}
 {% block content %}
-    <h1>Mes réservations</h1>
-    <p><a href="{{ path('app_passenger') }}">À venir ou en cours</a> · <a href="{{ path('app_passenger', {view: 'history'}) }}">Historique</a></p>
-    <h2>{{ history ? 'Historique' : 'À venir ou en cours' }}</h2>
-    {% for booking in bookings %}
-        <article class="card">
-            <h3><a href="{{ path('app_passenger_booking', {id: booking.id}) }}">{{ booking.origin }} → {{ booking.destination }}</a></h3>
-            <p>{{ booking.departure|date('d/m/Y H:i', 'Africa/Casablanca') }} · {{ booking.seat_count }} place(s) · {{ label.booking(booking.status) }} · {{ label.money(booking.total_price_cents) }}</p>
-        </article>
-    {% else %}<p>Aucune réservation dans cette liste.</p>{% endfor %}
-    {% set args = {view: history ? 'history' : 'current'} %}
-    {% if page > 1 %}<a href="{{ path('app_passenger', args|merge({page: page - 1})) }}">Page précédente</a>{% endif %}
-    {% if next %}<a href="{{ path('app_passenger', args|merge({page: page + 1})) }}">Page suivante</a>{% endif %}
+    <header class="page-head">
+        <p class="eyebrow">Espace passager</p>
+        <h1>Mes réservations</h1>
+        <div class="section-top">
+            <p class="subhead">Retrouvez vos portions, vos horaires et vos paiements simulés.</p>
+            <a class="btn" href="{{ path('app_trip_search') }}">Rechercher un trajet</a>
+        </div>
+    </header>
+    <div class="stack">
+        <nav class="tabs" aria-label="Filtres des réservations">
+            <a href="{{ path('app_passenger') }}"{% if not history %} aria-current="page"{% endif %}>À venir ou en cours</a>
+            <a href="{{ path('app_passenger', {view: 'history'}) }}"{% if history %} aria-current="page"{% endif %}>Historique</a>
+        </nav>
+        <h2>{{ history ? 'Historique' : 'À venir ou en cours' }}</h2>
+        {% for booking in bookings %}
+            <article class="card result-card">
+                <div class="stack">
+                    <h3><a class="no-prose-link" href="{{ path('app_passenger_booking', {id: booking.id}) }}">{{ booking.origin }} → {{ booking.destination }}</a></h3>
+                    <div class="result-meta">
+                        <time datetime="{{ booking.departure|date('c', 'Africa/Casablanca') }}">{{ booking.departure|date('d/m/Y H:i', 'Africa/Casablanca') }}</time>
+                        <span>{{ booking.seat_count }} place(s)</span>
+                    </div>
+                </div>
+                <div class="stack result-side">
+                    <span class="badge" data-status="{{ booking.status }}">{{ label.booking(booking.status) }}</span>
+                    <strong>{{ label.money(booking.total_price_cents) }}</strong>
+                </div>
+            </article>
+        {% else %}
+            {{ include('ui/_empty.html.twig', {message: 'Aucune réservation dans cette liste.', detail: 'Vos réservations apparaîtront ici.'}) }}
+        {% endfor %}
+        {% set args = {view: history ? 'history' : 'current'} %}
+        {{ include('ui/_pagination.html.twig', {
+            previous: page > 1 ? path('app_passenger', args|merge({page: page - 1})) : null,
+            following: next ? path('app_passenger', args|merge({page: page + 1})) : null
+        }, with_context = false) }}
+    </div>
 {% endblock %}

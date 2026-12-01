@@ -1,0 +1,6 @@
+{% if previous|default(null) or following|default(null) %}
+    <nav class="pagination" aria-label="Pagination">
+        {% if previous|default(null) %}<a rel="prev" class="btn btn-secondary" href="{{ previous }}">Page précédente</a>{% endif %}
+        {% if following|default(null) %}<a rel="next" class="btn btn-secondary" href="{{ following }}">Page suivante {{ include('ui/_icon.html.twig', {name:'arrow'}, with_context = false) }}</a>{% endif %}
+    </nav>
+{% endif %}

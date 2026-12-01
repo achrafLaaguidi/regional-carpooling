@@ -108,6 +108,10 @@ assert sql("SELECT COUNT(*) FROM doctrine_migration_versions") == "3"
 guest, _ = browser()
 assert request(guest, "/healthz")[1] == "ok\n"
 assert "Plateforme de covoiturage régional" in request(guest, "/")[1]
+with guest.open(BASE + "/styles/app.css", timeout=10) as asset:
+    assert asset.headers.get_content_type() == "text/css"
+    css = asset.read()
+    assert b".search-grid" in css and b".trip-map" in css and b"@source" not in css
 assert "Espace conducteur" in request(login(
     "/connexion", "voyageur01@example.test", config["DEMO_DRIVER_PASSWORD"], "/compte",
 )[0], "/conducteur")[1]
@@ -116,7 +120,7 @@ assert "Mes réservations" in request(member, "/passager")[1]
 assert "Administration" in login(
     "/admin/login", config["DEMO_ADMIN_EMAIL"], config["DEMO_ADMIN_PASSWORD"], "/admin",
 )[1]
-print("PASS home, health and three authenticated dashboards")
+print("PASS home, compiled CSS, health and three authenticated dashboards")
 
 trip, boarding, alighting, origin, destination, day = sql(
     "SELECT t.id,a.id,b.id,a.city_id,b.city_id,DATE(a.scheduled_departure_at) "
@@ -133,7 +137,7 @@ assert "Tracé routier indisponible" in page and "Paiement simulé" in page
 data = form(page, book_url)
 data["booking[operationId]"] = str(uuid.uuid4())
 result, page = request(member, book_url, data)
-assert re.fullmatch("/passager/reservations/[0-9]+", result) and "Paiement simulé : Payé" in page
+assert re.fullmatch("/passager/reservations/[0-9]+", result) and "Paiement simulé" in page and 'data-status="paid">Payé<' in page
 assert request(member, book_url, data)[0] == result
 assert sql("SELECT COUNT(*) FROM booking") == "12"
 assert sql("SELECT COUNT(*) FROM booking WHERE reference LIKE 'DEMO-%'") == "11"
@@ -154,7 +158,7 @@ assert compose("exec", "-T", "app", "php", "-r",
                'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION.":".getenv("APP_ENV").":".getenv("APP_DEBUG");') == "8.2:prod:0"
 compose("exec", "-T", "app", "sh", "-ec",
         'test "$(id -u)" -ne 0 && test ! -d vendor/phpunit && test ! -d vendor/doctrine/doctrine-fixtures-bundle'
-        ' && test -f public/vendor/leaflet/LICENSE')
+        ' && test -f public/vendor/leaflet/LICENSE && ! command -v node && ! command -v npm')
 db = compose("ps", "-q", "db")
 assert not any(json.loads(command("docker", "inspect", "--format", "{{json .NetworkSettings.Ports}}", db)).values())
 print("PASS non-root, debug off, no development dependencies, no published MySQL port")

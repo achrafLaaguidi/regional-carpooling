@@ -1,10 +1,13 @@
 {% extends 'public.html.twig' %}
+{% block title %}Brouillon de trajet — Covoiturage régional{% endblock %}
 {% block content %}
-    <section class="panel">
+    {% form_theme form 'ui/_form.html.twig' %}
+    <section class="panel stack form-layout">
+        <p class="eyebrow">Espace conducteur</p>
         <h1>{{ trip ? 'Modifier le brouillon' : 'Créer un trajet' }}</h1>
-        <p>Renseignez les étapes dans l’ordre du trajet (2 à 12). Utilisez l’heure du Maroc avec son décalage, par exemple <code>2026-12-15T08:30+01:00</code>.</p>
-        <p>Au départ, indiquez uniquement l’heure de départ. À l’arrivée finale, indiquez uniquement l’heure d’arrivée. Les étapes intermédiaires ont les deux horaires. À partir de la deuxième étape, indiquez le prix depuis l’étape précédente en centimes MAD (100 centimes = 1 MAD).</p>
-        {{ form_start(form) }}
+        <p class="subhead">Renseignez les étapes dans l’ordre du trajet (2 à 12). Utilisez l’heure du Maroc avec son décalage, par exemple <code>2026-12-15T08:30+01:00</code>.</p>
+        <p class="note">Au départ, indiquez uniquement l’heure de départ. À l’arrivée finale, indiquez uniquement l’heure d’arrivée. Les étapes intermédiaires ont les deux horaires. À partir de la deuxième étape, indiquez le prix depuis l’étape précédente en centimes MAD (100 centimes = 1 MAD).</p>
+        {{ form_start(form, {attr: {class: 'form-flow'}}) }}
             {{ form_errors(form) }}
             {% if form.vehicle is defined %}{{ form_row(form.vehicle) }}{% endif %}
             {{ form_row(form.capacity) }}
@@ -17,8 +20,10 @@
                 {% endfor %}
             </div>
             {% do form.stops.setRendered() %}
-            <button type="button" data-add-stop>Ajouter une étape</button>
-            <button type="submit">Enregistrer le brouillon</button>
+            <div class="actions">
+                <button class="btn-secondary" type="button" data-add-stop>Ajouter une étape</button>
+                <button type="submit">Enregistrer le brouillon</button>
+            </div>
         {{ form_end(form) }}
         {% if trip %}<p><a href="{{ path('app_driver_route', {id: trip.id}) }}">Aperçu routier du brouillon enregistré</a> (enregistrez d’abord les changements).</p>{% endif %}
         <p><a href="{{ path('app_driver') }}">Retour à l’espace conducteur</a></p>

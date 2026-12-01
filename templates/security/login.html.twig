@@ -2,17 +2,19 @@
 {% block title %}Connexion — Covoiturage régional{% endblock %}
 
 {% block content %}
-    <section class="panel">
+    <section class="panel stack auth-panel">
+        <p class="eyebrow">Votre espace personnel</p>
         <h1>Se connecter</h1>
+        <p class="subhead">Accédez à vos réservations et à vos trajets.</p>
         {% if failed %}
             <p class="notice" role="alert">Connexion impossible. Vérifiez vos identifiants ou réessayez plus tard.</p>
         {% endif %}
-        <form action="{{ path('app_login') }}" method="post">
-            <div>
+        <form class="form-flow" action="{{ path('app_login') }}" method="post">
+            <div class="form-row">
                 <label for="public-email">Adresse e-mail</label>
                 <input id="public-email" type="email" name="_username" value="{{ last_username }}" maxlength="180" autocomplete="username" required>
             </div>
-            <div>
+            <div class="form-row">
                 <label for="public-password">Mot de passe</label>
                 <input id="public-password" type="password" name="_password" autocomplete="current-password" required>
             </div>

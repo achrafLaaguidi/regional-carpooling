@@ -1,0 +1,38 @@
+<section class="card stack booking-panel" aria-labelledby="portion-title">
+    <h2 id="portion-title">Votre portion</h2>
+    <form class="form-flow" action="{{ path('app_trip_show', {id: trip.id}) }}" method="get">
+        <div class="form-row">
+            <label for="from">Embarquement</label>
+            <select id="from" name="from">{% for stop in trip.stops|slice(0, -1) %}<option value="{{ stop.id }}"{% if stop.id == from %} selected{% endif %}>{{ stop.city.name }}</option>{% endfor %}</select>
+        </div>
+        <div class="form-row">
+            <label for="to">Débarquement</label>
+            <select id="to" name="to">{% for stop in trip.stops|slice(1) %}<option value="{{ stop.id }}"{% if stop.id == to %} selected{% endif %}>{{ stop.city.name }}</option>{% endfor %}</select>
+        </div>
+        <div class="form-row">
+            <label for="quantity">Places</label><input id="quantity" type="number" name="quantity" min="1" max="{{ trip.seatCapacity }}" value="{{ quantity }}">
+        </div>
+        <button class="btn-secondary" type="submit">Calculer le prix</button>
+    </form>
+    {% if error %}<p class="notice" role="alert">{{ error }}</p>{% endif %}
+    {% if price %}
+        <div class="rounded-control bg-mint px-4 py-3">
+            <p class="text-sm text-brand-dark">{{ available }} place(s) disponible(s)</p>
+            <p class="result-price">{{ (price.totalPriceCents / 100)|number_format(2, ',', ' ') }} MAD</p>
+            <p class="text-sm text-muted">Pour {{ quantity }} place(s)</p>
+        </div>
+    {% endif %}
+    {% if bookingForm %}
+        <p class="note">Paiement simulé. Aucun débit réel.</p>
+        {{ form_start(bookingForm, {attr: {'data-booking-request': ''}}) }}
+            {{ form_widget(bookingForm) }}
+            <button class="w-full" type="submit" disabled>Confirmer la réservation</button>
+        {{ form_end(bookingForm) }}
+        <noscript><p class="note">JavaScript est nécessaire pour créer un identifiant de réservation unique.</p></noscript>
+        <script src="{{ asset('styles/booking.js') }}" defer></script>
+    {% elseif not app.user %}
+        <p><a href="{{ path('app_login') }}">Connectez-vous</a> pour réserver un trajet ouvert.</p>
+    {% elseif price and quantity > available %}
+        <p class="note">Il ne reste pas assez de places pour cette portion.</p>
+    {% endif %}
+</section>

@@ -1,34 +1,59 @@
 {% extends 'public.html.twig' %}
 {% import 'trip/_labels.html.twig' as label %}
+{% block title %}Espace conducteur — Covoiturage régional{% endblock %}
 {% block content %}
-    <h1>Espace conducteur</h1>
-    <div class="actions">
-        <a href="{{ path('app_driver_trip_new') }}">Créer un trajet</a>
-        <a href="{{ path('app_driver') }}">Trajets actuels</a>
-        <a href="{{ path('app_driver', {view: 'history'}) }}">Historique</a>
-    </div>
-    <h2>{{ history ? 'Historique des trajets' : 'Trajets actuels et brouillons' }}</h2>
-    {% for trip in trips %}
-        <article class="card">
-            <h3><a href="{{ path('app_driver_trip', {id: trip.id}) }}">{{ trip.stops|map(stop => stop.city.name)|join(' → ')|default('Trajet sans étapes') }}</a></h3>
-            <p>{{ label.trip(trip.status.value) }} · {{ trip.seatCapacity }} place(s) · {{ trip.vehicle.brand }} {{ trip.vehicle.model }}</p>
-        </article>
-    {% else %}<p>Aucun trajet dans cette liste.</p>{% endfor %}
-    {% set args = {view: history ? 'history' : 'current'} %}
-    {% if page > 1 %}<a href="{{ path('app_driver', args|merge({page: page - 1})) }}">Page précédente</a>{% endif %}
-    {% if next %}<a href="{{ path('app_driver', args|merge({page: page + 1})) }}">Page suivante</a>{% endif %}
-    <h2>Mes véhicules</h2>
-    <p><a href="{{ path('app_driver_vehicle_new') }}">Ajouter un véhicule</a></p>
-    {% for vehicle in vehicles %}
-        <article class="card">
-            <p>{{ vehicle }} · {{ vehicle.registrationNumber }} · {{ vehicle.passengerCapacity }} place(s)</p>
-            <div class="actions">
-                <a href="{{ path('app_driver_vehicle_edit', {id: vehicle.id}) }}">Modifier la description</a>
-                <form method="post" action="{{ path('app_driver_vehicle_delete', {id: vehicle.id}) }}">
-                    <input type="hidden" name="_token" value="{{ csrf_token('driver_vehicle_delete_' ~ vehicle.id) }}">
-                    <button type="submit">Supprimer si inutilisé</button>
-                </form>
+    <header class="page-head">
+        <p class="eyebrow">Tableau de bord</p>
+        <h1>Espace conducteur</h1>
+        <div class="section-top">
+            <p class="subhead">Préparez vos itinéraires, suivez les réservations et gérez vos véhicules.</p>
+            <a class="btn" href="{{ path('app_driver_trip_new') }}">Créer un trajet {{ include('ui/_icon.html.twig', {name:'arrow'}, with_context = false) }}</a>
+        </div>
+    </header>
+    <div class="split">
+        <section class="stack">
+            <nav class="tabs" aria-label="Filtres des trajets">
+                <a href="{{ path('app_driver') }}"{% if not history %} aria-current="page"{% endif %}>Trajets actuels</a>
+                <a href="{{ path('app_driver', {view: 'history'}) }}"{% if history %} aria-current="page"{% endif %}>Historique</a>
+            </nav>
+            <h2>{{ history ? 'Historique des trajets' : 'Trajets actuels et brouillons' }}</h2>
+            {% for trip in trips %}
+                <article class="card stack">
+                    <div class="section-top">
+                        <h3><a class="no-prose-link" href="{{ path('app_driver_trip', {id: trip.id}) }}">{{ trip.stops|map(stop => stop.city.name)|join(' → ')|default('Trajet sans étapes') }}</a></h3>
+                        <span class="badge" data-status="{{ trip.status.value }}">{{ label.trip(trip.status.value) }}</span>
+                    </div>
+                    <p class="result-meta">{{ trip.seatCapacity }} place(s) · {{ trip.vehicle.brand }} {{ trip.vehicle.model }}</p>
+                </article>
+            {% else %}
+                {{ include('ui/_empty.html.twig', {message: 'Aucun trajet dans cette liste.'}) }}
+            {% endfor %}
+            {% set args = {view: history ? 'history' : 'current'} %}
+            {{ include('ui/_pagination.html.twig', {
+                previous: page > 1 ? path('app_driver', args|merge({page: page - 1})) : null,
+                following: next ? path('app_driver', args|merge({page: page + 1})) : null
+            }, with_context = false) }}
+        </section>
+        <section class="stack">
+            <div class="section-top">
+                <h2>Mes véhicules</h2>
+                <a class="btn btn-secondary" href="{{ path('app_driver_vehicle_new') }}">Ajouter un véhicule</a>
             </div>
-        </article>
-    {% else %}<p>Ajoutez un véhicule pour préparer un trajet.</p>{% endfor %}
+            {% for vehicle in vehicles %}
+                <article class="card stack">
+                    <h3>{{ include('ui/_icon.html.twig', {name:'car'}, with_context = false) }} {{ vehicle }}</h3>
+                    <p class="result-meta">{{ vehicle.registrationNumber }} · {{ vehicle.passengerCapacity }} place(s)</p>
+                    <div class="actions">
+                        <a href="{{ path('app_driver_vehicle_edit', {id: vehicle.id}) }}">Modifier la description</a>
+                        <form method="post" action="{{ path('app_driver_vehicle_delete', {id: vehicle.id}) }}">
+                            <input type="hidden" name="_token" value="{{ csrf_token('driver_vehicle_delete_' ~ vehicle.id) }}">
+                            <button class="btn-danger" type="submit">Supprimer si inutilisé</button>
+                        </form>
+                    </div>
+                </article>
+            {% else %}
+                {{ include('ui/_empty.html.twig', {message: 'Ajoutez un véhicule pour préparer un trajet.', icon: 'car'}) }}
+            {% endfor %}
+        </section>
+    </div>
 {% endblock %}

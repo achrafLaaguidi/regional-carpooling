@@ -12,7 +12,10 @@ décrit une installation locale mono-hôte, pas un déploiement Internet.
 - Git, OpenSSL, un navigateur moderne ; Python 3 uniquement pour la sonde
   de vérification facultative. Pas besoin de PHP ou de MySQL sur l’hôte.
 - Accès aux registres Docker, dépôts Debian et dépôts Composer au premier
-  build. Les fournisseurs de cartes ne sont pas nécessaires au démarrage.
+  build (y compris le registre npm pour compiler Tailwind). Node.js et npm
+  sont utilisés uniquement dans une étape de construction de l’image ;
+  rien à installer sur l’hôte. Les fournisseurs de cartes ne sont pas
+  nécessaires au démarrage.
 
 ## Démarrage en démonstration
 
@@ -103,7 +106,9 @@ Ne pas exécuter de mise à jour de schéma forcée ou de purge de fixtures.
 ## Tests
 
 Le [workflow GitHub Actions](.github/workflows/ci.yaml) utilise PHP 8.2,
-un compte et un MySQL réservés aux tests, puis construit l’image runtime.
+un compte et un MySQL réservés aux tests, puis compile Tailwind et construit
+l’image runtime. Le CSS est servi localement par Apache ; ni Node.js ni npm
+ne sont inclus dans le runtime.
 Il ne publie pas d’image. Localement, la suite peut utiliser
 [`compose.dev.yaml`](README.md#base-mysql) (schéma et compte isolés,
 migrés et vides hors données générées par les tests) :

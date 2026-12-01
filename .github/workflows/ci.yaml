@@ -72,8 +72,10 @@ jobs:
                   php bin/console doctrine:migrations:migrate --no-interaction
                   php bin/console doctrine:schema:validate
                   php bin/phpunit
-            - name: Build runtime image and validate Compose
+            - name: Build and verify Tailwind, runtime image and Compose
               run: |
+                  docker build --target frontend -t regional-carpooling-assets-ci .
                   docker build --target runtime -t regional-carpooling-ci .
+                  docker run --rm --entrypoint sh regional-carpooling-ci -ec 'test -s public/styles/app.css && ! command -v node && ! command -v npm'
                   bin/setup-docker --demo
                   docker compose config --quiet

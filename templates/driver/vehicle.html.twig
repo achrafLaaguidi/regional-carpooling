@@ -1,9 +1,12 @@
 {% extends 'public.html.twig' %}
+{% block title %}Mon véhicule — Covoiturage régional{% endblock %}
 {% block content %}
-    <section class="panel">
+    {% form_theme form 'ui/_form.html.twig' %}
+    <section class="panel stack auth-panel">
+        <p class="eyebrow">Espace conducteur</p>
         <h1>{{ vehicle ? 'Modifier un véhicule' : 'Ajouter un véhicule' }}</h1>
-        {% if vehicle %}<p>Immatriculation et capacité non modifiables.</p>{% endif %}
-        {{ form_start(form) }}
+        {% if vehicle %}<p class="note">Immatriculation et capacité non modifiables.</p>{% endif %}
+        {{ form_start(form, {attr: {class: 'form-flow'}}) }}
             {{ form_widget(form) }}
             <button type="submit">Enregistrer le véhicule</button>
         {{ form_end(form) }}

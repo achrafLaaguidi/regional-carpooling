@@ -6,6 +6,7 @@ namespace App\Repository;
 
 use DateTimeImmutable;
 use DateTimeZone;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 
 final class ReviewReadRepository
@@ -18,6 +19,23 @@ final class ReviewReadRepository
     public function summary(int $recipient): array
     {
         return $this->db->fetchAssociative('SELECT AVG(rating) AS average, COUNT(*) AS count FROM review WHERE recipient_id = ?', [$recipient]);
+    }
+
+    /**
+     * @param list<int> $recipients
+     * @return array<int, array{average: string, count: int}>
+     */
+    public function summaries(array $recipients): array
+    {
+        if ($recipients === []) {
+            return [];
+        }
+
+        return $this->db->fetchAllAssociativeIndexed(
+            'SELECT recipient_id, AVG(rating) AS average, COUNT(*) AS count FROM review WHERE recipient_id IN (?) GROUP BY recipient_id',
+            [array_values(array_unique($recipients))],
+            [ArrayParameterType::INTEGER],
+        );
     }
 
     public function received(int $recipient, int $offset): array

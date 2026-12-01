@@ -1,0 +1,14 @@
+{% use 'form_div_layout.html.twig' %}
+
+{% block form_row %}
+    {% set row_attr = row_attr|merge({class: (row_attr.class|default('') ~ ' form-row')|trim}) %}
+    {{ parent() }}
+{% endblock %}
+
+{% block form_errors %}
+    {%- if errors|length > 0 -%}
+        <ul class="field-errors">
+            {%- for error in errors -%}<li id="{{ id }}_error{{ loop.index }}">{{ error.message }}</li>{%- endfor -%}
+        </ul>
+    {%- endif -%}
+{% endblock %}

@@ -1,4 +1,13 @@
+{% form_theme form 'ui/_form.html.twig' %}
 {{ form_start(form) }}
-    {{ form_widget(form) }}
-    <button type="submit">Rechercher</button>
+    <div class="search-grid">
+        {{ form_errors(form) }}
+        {{ form_row(form.origin) }}
+        {{ form_row(form.destination) }}
+        {{ form_row(form.date) }}
+        {{ form_row(form.seats) }}
+    </div>
+    <button class="w-full mt-3 lg:mt-0" type="submit">
+        {{ include('ui/_icon.html.twig', {name:'search'}, with_context = false) }} Rechercher
+    </button>
 {{ form_end(form) }}

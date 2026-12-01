@@ -14,6 +14,10 @@ préjuger de l’évaluation officielle. Le back-office EasyAdmin reste indépen
 `/admin`. Les originaux du challenge ont été consultés localement ;
 ils restent exclus du dépôt.
 
+La **phase 9.5** modernise l’interface publique : recherche, trajets,
+espaces passager et conducteur, comptes et avis. Elle conserve Twig,
+les parcours existants et le back-office indépendant.
+
 | Niveau officiel | État du projet |
 | --- | --- |
 | 1 — Modéliser | Terminé côté implémentation : schéma, migration, données et gestion administrative des objets principaux |
@@ -27,7 +31,7 @@ ils restent exclus du dépôt.
 - **Pile demandée :** PHP ≥ 8.2, Symfony 7.4, MySQL 8, Doctrine ORM et Migrations,
   Git et dépôt GitHub public.
 - **Dans le socle :** Twig, composants Symfony Form, Validator et Security,
-  PHPUnit, Symfony BrowserKit, HttpClient, Leaflet et EasyAdmin ; authentifications publique et administrative séparées.
+  Tailwind CSS v4, PHPUnit, Symfony BrowserKit, HttpClient, Leaflet et EasyAdmin ; authentifications publique et administrative séparées.
 - **Reportés :** Bootstrap et AssetMapper restent facultatifs ; le runtime fourni utilise
   Docker Compose et GitHub Actions vérifie les régressions.
 
@@ -46,7 +50,29 @@ locaux, ports, migrations, tests, sauvegarde, restauration et dépannage.
 
 Le [workflow GitHub Actions](.github/workflows/ci.yaml) vérifie PHP 8.2
 et MySQL sur un schéma isolé, puis construit le runtime et valide Compose.
-Il ne publie pas d’image. `compose.dev.yaml` reste indépendant.
+Il compile également le CSS Tailwind et vérifie son inclusion sans Node.js
+dans l’image finale. Il ne publie pas d’image. `compose.dev.yaml` reste indépendant.
+
+### Développement de l’interface
+
+Avec Node.js 24 recommandé (la version du build Docker) et npm :
+
+```bash
+npm ci --ignore-scripts
+npm run build
+npm run check:css
+# Pour développer avec recompilation lors des modifications :
+npm run watch
+```
+
+La source Tailwind est dans `assets/styles/public.css` ; elle analyse
+automatiquement les classes littérales de `templates/` et
+`public/styles/*.js`. Le résultat minifié `public/styles/app.css` est
+généré, non versionné et servi par Apache ou le serveur local. Les commandes
+Docker de démarrage ne nécessitent ni Node.js sur l’hôte ni CDN. Leaflet
+continue à charger son propre CSS local ; EasyAdmin ne charge pas le thème public.
+
+Voir la [trace UI et les captures de test](docs/ai/phase-095-ui-redesign.md).
 
 ## Installation locale
 

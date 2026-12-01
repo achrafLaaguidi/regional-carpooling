@@ -2,11 +2,13 @@
 {% block title %}Mon compte — Covoiturage régional{% endblock %}
 
 {% block content %}
-    <section class="panel">
+    {% form_theme form 'ui/_form.html.twig' %}
+    <section class="panel stack auth-panel">
+        <p class="eyebrow">Espace personnel</p>
         <h1>Mon compte</h1>
-        <p><strong>Adresse e-mail :</strong> {{ email }}</p>
+        <dl class="fact-list rounded-control bg-mint px-4 py-3"><div><dt>Adresse e-mail</dt><dd>{{ email }}</dd></div></dl>
         <h2>Modifier mon nom</h2>
-        {{ form_start(form) }}
+        {{ form_start(form, {attr: {class: 'form-flow'}}) }}
             {{ form_widget(form) }}
             <button type="submit">Enregistrer</button>
         {{ form_end(form) }}
