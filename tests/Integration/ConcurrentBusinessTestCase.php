@@ -69,13 +69,13 @@ abstract class ConcurrentBusinessTestCase extends CommittedBusinessTestCase
         return $result;
     }
 
-    protected function awaitQuery(int $connection, string $query = 'SELECT id FROM trip WHERE id ='): void
+    protected function awaitQuery(int $connection, string $query = 'SELECT id FROM trip WHERE id =', string $suffix = 'FOR UPDATE'): void
     {
         $deadline = hrtime(true) + 5_000_000_000;
         do {
             foreach ($this->observer->fetchAllAssociative('SHOW FULL PROCESSLIST') as $row) {
                 if ((int) $row['Id'] === $connection && str_contains((string) $row['Info'], $query)
-                    && str_contains((string) $row['Info'], 'FOR UPDATE')
+                    && str_contains((string) $row['Info'], $suffix)
                 ) {
                     return;
                 }

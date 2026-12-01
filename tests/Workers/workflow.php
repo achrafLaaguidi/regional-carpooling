@@ -11,6 +11,7 @@ use App\Service\{
     ReviewService, SuccessfulPaymentSimulator, TripLifecycleService, TripTransaction
 };
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
@@ -32,6 +33,17 @@ function receive(): string
     }
 
     return trim($line);
+}
+
+// Mirror the deletion pre-check at the DB boundary so the coordinator can
+// stop precisely between a clean read and the restrictive FK check.
+function deleteCity(Connection $db, int $city): void
+{
+    emit(['event' => 'delete_check', 'references' => $db->fetchOne('SELECT COUNT(*) FROM trip_stop WHERE city_id = ?', [$city])]);
+    if (receive() !== 'delete') {
+        throw new RuntimeException('Delete barrier not released.');
+    }
+    $db->delete('city', ['id' => $city]);
 }
 
 try {
@@ -100,13 +112,23 @@ try {
             'driver' => $cancel->cancelDriverTrip($actor, $tripId, ...$arguments),
             'publish', 'start', 'complete' => $lifecycle->{$operation}($actor, $tripId),
             'review' => $result['id'] = $review->submitReview($actor, ...$arguments)->getId(),
-            'draft' => (new DraftWriter($transactions))->write($em->find(Trip::class, $tripId), static function (Trip $trip) use ($clock, $arguments): void {
-                $trip->reviseDraftCapacity($arguments[0], $clock->now());
+            'draft', 'draft_price' => (new DraftWriter($transactions))->write($em->find(Trip::class, $tripId), static function (Trip $trip) use ($clock, $arguments, $operation): void {
+                if ($operation === 'draft_price') {
+                    $trip->getSegments()[0]->reviseDraftPricing($arguments[0], null);
+                } else {
+                    $trip->reviseDraftCapacity($arguments[0], $clock->now());
+                }
             }),
+            'delete_city' => deleteCity($db, $arguments[0]),
             default => throw new LogicException('Unknown test operation.'),
         };
     } catch (BusinessRuleViolation $exception) {
         $result = ['status' => $exception->reason->value, 'cause' => $exception->getPrevious() === null ? null : get_class($exception->getPrevious())];
+    } catch (ForeignKeyConstraintViolationException $exception) {
+        if ($operation !== 'delete_city') {
+            throw $exception;
+        }
+        $result = ['status' => 'referenced_city', 'sql_error' => $exception->getCode()];
     } catch (AccessDeniedException) {
         $result = ['status' => 'draft_access_denied'];
     } finally {

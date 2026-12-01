@@ -5,11 +5,17 @@ declare(strict_types=1);
 namespace App\Tests\Functional\Admin;
 
 use App\Admin\DraftWriter;
-use App\Entity\Trip;
+use App\Entity\{City, Trip, Vehicle};
+use App\Repository\BookingRepository;
+use App\Service\{
+    AvailabilityService, BookingService, PaymentService, PricingService,
+    SuccessfulPaymentSimulator, TripLifecycleService, TripTransaction
+};
 use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\ORM\EntityManagerInterface;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Option\EA;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
 final class AdminManagementTest extends AdminWebTestCase
@@ -220,6 +226,69 @@ final class AdminManagementTest extends AdminWebTestCase
             $this->browser->request('POST', $url, ['admin_change' => ['capacity' => 1, 'price' => 1]]);
             self::assertResponseStatusCodeSame(403);
         }
+    }
+
+    public function testStaleItineraryFormCannotChangePriceAfterFirstBooking(): void
+    {
+        $this->loginAs();
+        $draft = $this->db->fetchAssociative("SELECT id, driver_id FROM trip WHERE status = 'draft'");
+        $trip = $draft['id'];
+        $segment = $this->db->fetchAssociative('SELECT id, from_stop_id, to_stop_id, price_cents FROM trip_segment WHERE trip_id = ?', [$trip]);
+        $url = $this->url('admin_manage_segment', ['id' => $segment['id']]);
+        $form = $this->browser->request('GET', $url)->selectButton('Enregistrer')->form(['admin_change[price]' => '9900']);
+        self::assertResponseIsSuccessful();
+
+        $bookingId = $this->publishAndBook($draft['driver_id'], $trip, $segment['from_stop_id'], $segment['to_stop_id']);
+        $this->browser->submit($form);
+        self::assertResponseStatusCodeSame(403);
+        self::assertSame($segment['price_cents'], $this->db->fetchOne('SELECT price_cents FROM trip_segment WHERE id = ?', [$segment['id']]));
+        self::assertSame($segment['price_cents'], $this->db->fetchOne('SELECT total_price_cents FROM booking WHERE id = ?', [$bookingId]));
+        self::assertNotNull($this->db->fetchOne('SELECT itinerary_locked_at FROM trip WHERE id = ?', [$trip]));
+    }
+
+    public function testStaleDeleteFormCannotRemoveCityReferencedByNewBooking(): void
+    {
+        $this->loginAs();
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        $em->persist($city = new City('Ville temporaire', 'ville-temporaire'));
+        $em->flush();
+        $cityId = $city->getId();
+        $url = $this->url('admin_remove_city_confirm', ['id' => $cityId]);
+        $form = $this->browser->request('GET', $url)->selectButton('Confirmer la suppression')->form();
+        self::assertResponseIsSuccessful();
+
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        $vehicle = $em->getRepository(Vehicle::class)->findOneBy([], ['id' => 'ASC']);
+        $driver = $vehicle->getOwner();
+        $em->persist($trip = new Trip($driver, $vehicle, 1, new DateTimeImmutable('2026-11-30T12:00:00Z')));
+        $em->persist($first = $trip->addStop($em->find(City::class, $cityId), null, new DateTimeImmutable('2026-12-04T08:00:00Z')));
+        $em->persist($last = $trip->addStop($em->getRepository(City::class)->findOneBy(['slug' => 'marrakech']), new DateTimeImmutable('2026-12-04T11:00:00Z'), null));
+        $em->persist($trip->addSegment($first, $last, 8000));
+        $em->flush();
+        $bookingId = $this->publishAndBook($driver->getId(), $trip->getId(), $first->getId(), $last->getId());
+
+        $this->browser->submit($form);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame($cityId, $this->db->fetchOne(
+            'SELECT c.id FROM city c JOIN trip_stop s ON s.city_id = c.id JOIN booking b ON b.boarding_stop_id = s.id WHERE b.id = ?',
+            [$bookingId],
+        ));
+    }
+
+    private function publishAndBook(int $driver, int $trip, int $from, int $to): int
+    {
+        $container = self::getContainer();
+        $em = $container->get(EntityManagerInterface::class);
+        $repo = $container->get(BookingRepository::class);
+        $clock = new MockClock('2026-12-01T12:00:00Z');
+        $transactions = new TripTransaction($em);
+        $payment = new PaymentService($em, new SuccessfulPaymentSimulator());
+        $passenger = (int) $this->db->fetchOne("SELECT id FROM app_user WHERE email = 'voyageur05@example.test'");
+        (new TripLifecycleService($transactions, $repo, $payment, $clock))->publish($driver, $trip);
+
+        return (new BookingService($transactions, new AvailabilityService($repo, $clock), new PricingService(), $payment, $em, $clock))
+            ->reserve($passenger, $trip, $from, $to, 1)
+            ->getId();
     }
 
     public function testDraftWriterReadsAConcurrentLockInsteadOfTrustingManagedState(): void

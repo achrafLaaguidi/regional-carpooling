@@ -108,13 +108,51 @@ final class WorkflowRaceTest extends ConcurrentBusinessTestCase
         $draft = ['draft', $f['riders'][2], $f['trip'], [1]];
         $publish = ['publish', $f['driver'], $f['trip'], []];
         $this->race($reverse ? $publish : $draft, $reverse ? $draft : $publish, $reverse ? 'draft_access_denied' : 'committed');
-        $second = ['draft', $f['riders'][2], $f['trip'], [2]];
+        $second = ['draft_price', $f['riders'][2], $f['trip'], [9999]];
         $first = ['book', $f['riders'][0], $f['trip'], [...array_slice($f['stops'], 0, 2), 1]];
         $this->race($first, $second, 'draft_access_denied', self::SECOND, '2026-12-03T10:00:02Z');
         self::assertSame($reverse ? 2 : 1, $this->observer->fetchOne('SELECT seat_capacity FROM trip WHERE id = ?', [$f['trip']]));
         $row = $this->history($f['trip'])[0];
         self::assertSame(['confirmed', 7500, 7500], [$row['status'], $row['total'], $row['amount']]);
         self::assertNotNull($this->tripState($f['trip'])['itinerary_locked_at']);
+        self::assertSame(7500, $this->observer->fetchOne(
+            'SELECT price_cents FROM trip_segment WHERE trip_id = ? AND from_stop_id = ?',
+            [$f['trip'], $f['stops'][0]],
+        ));
+    }
+
+    public function testConcurrentDeleteCannotRemoveANewlyReferencedCity(): void
+    {
+        $f = $this->fixture(publish: false);
+        $stop = $f['stops'][0];
+        $original = $f['cities'][0];
+        $this->observer->insert('city', ['name' => 'Ville temporaire', 'slug' => 'fk-race-'.bin2hex(random_bytes(6))]);
+        $city = (int) $this->observer->lastInsertId();
+        try {
+            $this->observer->beginTransaction();
+            try {
+                // Test-only uncommitted reference; the other connection's ordinary SELECT cannot see it.
+                $this->observer->update('trip_stop', ['city_id' => $city], ['id' => $stop]);
+                [$worker, $connection] = $this->launch('delete_city', $f['riders'][2], $f['trip'], [$city]);
+                self::assertSame(0, $worker->event('delete_check')['references']);
+                $worker->send('delete');
+                $this->awaitQuery($connection, 'DELETE FROM city WHERE id', '');
+                $this->observer->commit();
+            } finally {
+                if ($this->observer->isTransactionActive()) {
+                    $this->observer->rollBack();
+                }
+            }
+            self::assertSame(1451, (int) $this->finish($worker, 'referenced_city')['sql_error']);
+            self::assertSame($city, $this->observer->fetchOne('SELECT c.id FROM city c JOIN trip_stop s ON s.city_id = c.id WHERE s.id = ?', [$stop]));
+            self::evidence('restrictive FK', ['precheck_references' => 0, 'mysql_error' => 1451]);
+        } finally {
+            if (isset($worker)) {
+                $worker->close();
+            }
+            $this->observer->update('trip_stop', ['city_id' => $original], ['id' => $stop]);
+            $this->observer->delete('city', ['id' => $city]);
+        }
     }
 
     #[DataProvider('beforeStart')]
@@ -181,10 +219,12 @@ final class WorkflowRaceTest extends ConcurrentBusinessTestCase
 
     private function race(array $first, array $second, string $expected, string $atFirst = self::FIRST, string $atSecond = self::SECOND): void
     {
+        $before = $this->history($first[2]);
         [$hold] = $this->launch(...$first, time: $atFirst, pause: true);
         $hold->event('clock');
         [$other, $connection] = $this->launch(...$second, time: $atSecond);
         $this->awaitQuery($connection);
+        self::assertSame($before, $this->history($first[2]));
         $hold->send($atFirst);
         $this->finish($hold, 'committed');
         $this->finish($other, $expected);
