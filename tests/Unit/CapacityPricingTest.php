@@ -79,6 +79,7 @@ final class CapacityPricingTest extends TestCase
         yield [1, 0, 0];
         yield [Money::MAX_CENTS, 1, 1];
         yield [Money::MAX_CENTS, 0, PHP_INT_MAX];
+        yield 'zero price still needs a SQL integer quantity' => [0, 0, 2_147_483_648];
     }
 
     private function trip(int $first, ?int $second): Trip

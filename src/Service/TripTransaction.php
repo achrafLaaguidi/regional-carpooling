@@ -30,6 +30,10 @@ final class TripTransaction
         if ($db->isTransactionActive() || !$this->em->isOpen()) {
             throw new \LogicException('A trip operation needs its own transaction and an open EntityManager.');
         }
+        $unitOfWork = $this->em->getUnitOfWork();
+        if ($unitOfWork->getScheduledEntityInsertions() !== [] || $unitOfWork->getScheduledEntityDeletions() !== []) {
+            throw new \LogicException('Do not stage unrelated ORM writes before a trip operation.');
+        }
         if ($tripId < 1) {
             throw new BusinessRuleViolation(BusinessError::NOT_FOUND);
         }
