@@ -10,15 +10,16 @@ réservations concurrentes.
 
 ## État du projet
 
-La **phase 3** livre le back-office sécurisé d’administration sur `/admin`,
-en plus du modèle MySQL et des données de démonstration. EasyAdmin **5.10.4**
-couvre les neuf entités. Les trois sources officielles Markdown ont été
-consultées localement ; les originaux ne sont pas publiés.
+La **phase 4** livre les services transactionnels : disponibilité et prix par
+portion, réservation et paiement simulé, annulations, cycle des trajets et
+avis. Le back-office EasyAdmin sécurisé sur `/admin` reste opérationnel. Les
+trois sources officielles Markdown ont été consultées localement, sans
+publier les originaux.
 
 | Niveau officiel | État du projet |
 | --- | --- |
 | 1 — Modéliser | Terminé côté implémentation : schéma, migration, données et gestion administrative des objets principaux |
-| 2 — Faire respecter les règles | Non terminé : intégrité locale et protection du brouillon ; workflows et concurrence sur les réservations différés |
+| 2 — Faire respecter les règles | Implémenté et acceptation essentielle validée ; vérifications étendues de phase 5 à faire |
 | 3 — En faire un produit | Non terminé : accueil public et administration ; comptes publics, recherche et tableaux de bord à faire |
 | 4 — S’ouvrir au monde | Non commencé : coordonnées et distances seulement modélisées |
 | 5 — Livrer | Non terminé : Compose MySQL de développement uniquement |
@@ -182,26 +183,60 @@ Garder le schéma de test migré **vide** pour la suite administrative ;
 les tests y créent leurs données puis les retirent. Pour cibler
 le back-office : `php bin/phpunit tests/Functional/Admin`.
 
+## Règles transactionnelles
+
+Une réservation `[départ, arrivée)` occupe les segments traversés jusqu’à,
+mais sans inclure, l’arrêt de descente. La disponibilité d’une portion est
+le minimum des places restantes par segment ; une place se réutilise entre
+deux portions adjacentes. Le prix est la somme des segments × quantité,
+en centimes MAD entiers.
+
+La confirmation recalcule disponibilité et prix **sous verrou MySQL sur le
+trajet**. Paiement simulé et réservation sont committés ensemble ; un échec
+annule tout. L’itinéraire est verrouillé de façon permanente à la première
+confirmation. Une réservation nouvelle exige un trajet publié avant son
+départ initial.
+
+Annulation passager : jusqu’à son embarquement, même après le départ initial
+du trajet ; remboursement complet à partir de 86 400 secondes restantes,
+sinon 50 % arrondis au centime inférieur, et refus à l’embarquement.
+Annulation conducteur : avant le départ initial, remboursement intégral des
+réservations actives payées ; les annulations déjà finalisées ne changent pas.
+Les avis ne sont permis qu’entre participants d’une réservation et d’un
+trajet terminés.
+
+```bash
+php bin/phpunit tests/Unit
+php bin/phpunit --filter 'testAdjacentReservationsAndApprovedIntermediateCancellationScenario|testMutualReviewsDeriveRecipientAndProtectUniqueness'
+CARPOOL_CONCURRENCY_EVIDENCE=1 php bin/phpunit tests/Integration/ConcurrentBookingTest.php
+```
+
+Le dernier test lance deux processus PHP indépendants (`proc_open`) sur la
+base MySQL de test et vérifie les écritures réellement committées. Garder
+le compte et le schéma de test isolés. Voir les [règles métier](docs/REGLES_METIER.md)
+et la [frontière transactionnelle](docs/TRANSACTIONS.md).
+
 ## Architecture et feuille de route
 
 - `config/` : configuration Symfony, Doctrine et Migrations.
 - `src/Controller/`, `templates/`, `public/` : présentation HTML et point d'entrée HTTP.
 - `src/Entity/`, `src/Enum/` : User, City, Vehicle, Trip, TripStop, TripSegment,
   Booking, Payment et Review, avec états et invariants locaux.
-- `src/Repository/` : accès en lecture par conducteur ou passager et par état.
+- `src/Repository/` : requêtes de persistance, dont les intervalles confirmés.
+- `src/Service/` : prix, disponibilité, workflows, simulateur et verrou partagé.
 - `migrations/`, `src/DataFixtures/` : DDL MySQL et données fictives.
 - `tests/Unit/`, `tests/Integration/`, `tests/Functional/` : tests du modèle, de
   MySQL, des fixtures et de l'accueil.
 - `docs/` : [ERD et modèle](docs/MODELE.md), [décisions](docs/DECISIONS.md) et
-  [journal de phase 2](docs/ai/phase-02-domain-modelling.md).
+  [journal de phase 4](docs/ai/phase-04-business-logic.md).
 
 ### Limites et suite
 
-Le modèle ne fournit pas la confirmation transactionnelle, la recherche,
-l’authentification publique, les workflows d’annulation ou de dépôt d’avis,
-les API externes ni un déploiement complet. La phase 4 traitera les
-transactions et les workflows métier. L’administration ne se substitue pas
-à ces services ; ces phases de travail sont distinctes des niveaux EMC.
+Les services ne sont pas exposés par des formulaires publics ; pas de recherche,
+d’authentification publique, d’intégrations externes ni de déploiement complet.
+La phase 5 étendra les scénarios de concurrence, de charge et de régression.
+L’idempotence des demandes clients n’est pas encore garantie. L’exécution
+native PHP 8.2 n’a pas été vérifiée durant la phase 4.
 
 La livraison devra conserver l'historique public et inclure une note
 conceptuelle d'une page en PDF. Le déploiement complet et `INSTALL.md`

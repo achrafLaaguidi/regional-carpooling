@@ -121,7 +121,7 @@ des réponses justifiées sans imposer les réponses ou seuils ci-dessous.
 - **Décision :** passager avant son embarquement : remboursement complet à ≥24 h, sinon 50 % arrondis au centime inférieur (`intdiv(montant, 2)`). Un résultat nul ne génère pas de mouvement. Conducteur avant le départ du trajet : annulation des réservations actives et remboursement complet des sommes payées. À l'heure limite, refus. Restriction historique (supersédée pour les passagers par ADR-020) : le MVP excluait aussi les annulations après le départ initial, même avant un embarquement intermédiaire.
 - **Alternatives envisagées :** appliquer le même barème à tous ou autoriser après départ.
 - **Justification :** règle déterministe, adaptée à l'impact pour le passager.
-- **Conséquences :** aucun effacement ; statuts et montants locaux distincts ; pas de flux après départ du trajet dans le MVP.
+- **Conséquences :** aucun effacement ; statuts et montants locaux distincts. L’exclusion historique après départ pour les passagers n’est plus applicable (ADR-020).
 - **Implémentation :** historique et exemples P2 ; règles complètes et tests P4.
 
 ### ADR-014 — UTC et calendrier local
@@ -190,3 +190,24 @@ des réponses justifiées sans imposer les réponses ou seuils ci-dessous.
 - **Justification :** le passager non encore embarqué peut libérer sa capacité, sans annuler le trajet ni réécrire les écritures déjà finalisées.
 - **Conséquences :** aucun déverrouillage de l’itinéraire ; pas de répétition financière ni d’action administrative directe.
 - **Implémentation :** phase 4 ; tests de seuil, propriété, atomicité et escale.
+
+### ADR-021 — Verrou partagé et contexte ORM frais
+- **Date :** 1er décembre 2026. **Statut :** implémentée.
+- **Contexte :** CRUD brouillon, réservation, annulation, cycles et avis doivent relire le même état.
+- **Décision :** un verrou de ligne Trip, READ COMMITTED limité à la transaction, contexte ORM réinitialisé sous verrou. Les paiements participent à la transaction de l’appelant. Les réservations actives sont traitées par ID croissant.
+- **Alternatives :** compteur global, verrou distribué, isolation de session, réessai automatique.
+- **Conséquences :** pas de mutation du même trajet en parallèle ; aucun verrou global. Conflit temporaire explicite sur deadlock/timeout. Présenter un nouveau contexte si Doctrine a fermé l’ancien.
+
+### ADR-022 — Confirmation atomique et échéance de réservation
+- **Date :** 1er décembre 2026. **Statut :** implémentée.
+- **Décision :** nouvelles réservations sur trajet PUBLISHED avant le départ initial. Uniquement CONFIRMED consomme la capacité active. Les attentes héritées ne réservent pas de siège ; les réservations terminées restent historiques. Le simulateur sans réseau n’introduit pas d’échec aléatoire ; si refusé, toute la création est annulée.
+- **Alternatives :** blocage temporaire de sièges, paiement séparé, réservation jusqu’à chaque arrêt.
+- **Justification :** éviter les états partiels ; distinguer l’échéance de réservation de l’échéance passager d’ADR-020.
+- **Conséquences :** prix figé, référence aléatoire protégée par SQL, pas d’idempotence de la demande publique. Ajouter une clé de demande avant d’exposer un flux soumis aux rejouements.
+
+### ADR-023 — Clôture et avis symétriques
+- **Date :** 1er décembre 2026. **Statut :** implémentée.
+- **Décision :** départ et clôture explicites par le propriétaire aux horaires prévus ; la clôture termine les réservations confirmées payées, sans toucher aux annulations ni attentes héritées. Pas de suivi de présence. L’auteur d’un avis et son destinataire sont dérivés du couple conducteur/passager ; unicité par réservation/auteur.
+- **Alternatives :** transitions automatiques, vérification GPS ou destinataire choisi par le client.
+- **Justification :** préserver l’historique et empêcher les avis non autorisés sans ajouter d’infrastructure.
+- **Conséquences :** aucune transition automatique, interface de dépôt et authentification publique différées.

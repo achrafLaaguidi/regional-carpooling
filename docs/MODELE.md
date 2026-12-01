@@ -196,35 +196,30 @@ les états en attente et annulé ne réservent aucune place.
 Les segments matérialisent le prix et la distance route facultative. Le prix
 unitaire d'une portion est leur somme ; le prix total est le produit par la
 quantité. Le montant de réservation est un instantané ; pas de nombre flottant
-pour les montants. La confirmation future doit contrôler ce prix sous verrou
-avant de valider un devis en attente. Un paiement simulé par réservation
+pour les montants. La confirmation recalcule ce prix sous verrou et ne prend
+aucun prix du client. La publication contrôle aussi la contiguïté de tous les
+segments et la validité du prix unitaire de bout en bout. Un paiement simulé par réservation
 (volume et remboursements cumulés), pas de tentatives ni de journal financier
 multi-opérations. Les valeurs géographiques et distances de démonstration
 ne proviennent d'aucune API.
 
-## Protocole de concurrence futur
+## Concurrence et transitions
 
-Phase 4 : ouvrir une transaction en **READ COMMITTED** sur la connexion dédiée
-au traitement, verrouiller la ligne Trip en écriture (`SELECT … FOR UPDATE`),
-puis relire trajet et réservations depuis la base (requêtes fraîches, sans se
-fier aux entités déjà chargées ni à une projection en cache). Calculer chaque
-segment, refuser si un segment manque de places, confirmer et mettre à jour le
-paiement atomiquement, puis committer. Les annulations, modifications du trajet
-et tout autre écrivain affectant la capacité respectent le même verrou, dans
-le même ordre. Le marqueur `itinerary_locked_at` n'est jamais effacé après la
-première confirmation ; un échec concurrent doit annuler toutes les écritures.
-En cas de deadlock, recommencer toute la transaction dans une limite bornée ;
-le protocole et ses tests concurrentiels sont différés. Ni les FK ni une
-transaction sans verrou ne sérialisent ces décisions.
+Le verrou partagé `Trip` est utilisé pour les écritures qui modifient les
+états, l’itinéraire ou la capacité. Le marqueur `itinerary_locked_at` reste
+permanent. L’[architecture transactionnelle](TRANSACTIONS.md) détaille la
+relecture sous READ COMMITTED, l’atomicité et les tests concurrents.
+Les [règles métier](REGLES_METIER.md) précisent les nouveaux contrôles, dont
+l’échéance d’annulation à l’embarquement individuel. Aucun changement de schéma.
 
 ## Traçabilité
 
 | Besoin EMC | Entités | Protection SQL | Protection applicative | État | Suite |
 | --- | --- | --- | --- | --- | --- |
-| Trajets, villes, étapes, prix/capacité | City, Vehicle, Trip, TripStop, TripSegment | FK, unicités, CHECK | Cohérence avant publication | Modèle et données | Back-office P3, commandes P4 |
-| Réservations de portions sans surréservation | Booking, Trip, TripSegment | FK, quantité positive, index | Bornes et appartenance ; verrou et calcul futurs | Modélisé seulement | P4 |
-| Annulations distinctes, paiement simulé | Booking, Payment | FK, unicité, bornes | États locaux ; politique atomique à venir | Modèle et exemples | P4 |
-| Avis après trajet | Review, Booking, User | FK, note, auteur unique | Participants et achèvement ; autorisation différée | Modèle et exemples | P4 |
+| Trajets, villes, étapes, prix/capacité | City, Vehicle, Trip, TripStop, TripSegment | FK, unicités, CHECK | Publication protégée | Back-office et services | Interface conducteur |
+| Réservations de portions sans surréservation | Booking, Trip, TripSegment | FK, quantité positive, index | Bornes, appartenance, verrou et calcul | Acceptation essentielle | Stress P5 |
+| Annulations distinctes, paiement simulé | Booking, Payment | FK, unicité, bornes | Propriété, échéance et remboursement atomique | Implémenté | Vérifications étendues P5 |
+| Avis après trajet | Review, Booking, User | FK, note, auteur unique | Participants et achèvement vérifiés | Implémenté | Interface publique |
 | Comptes, recherche et tableaux de bord | User, Trip, TripStop, Booking | Courriel et index de recherche | Rôles techniques ; interfaces non livrées | Préparé | P3 et suivantes |
 | Prix routier et carte | City, TripSegment | Coordonnées bornées, distance facultative | Services externes à venir | Modélisé | Phase API |
 | Livraison reproductible | Schéma MySQL | Migrations Doctrine | Compose MySQL dev seulement | Partiel | Phase livraison |

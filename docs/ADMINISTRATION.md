@@ -92,6 +92,7 @@ dans l’itinéraire du trajet, pas dans le filtre de la liste des trajets.
 - Ne pas effacer la base de développement pour relancer les tests. Préparer
   la base de test isolée, migrée et vide ; lancer `php bin/phpunit` ou
   `php bin/phpunit tests/Functional/Admin`.
-- La publication, les réservations concurrentes, les annulations, les
-  remboursements, la soumission d’avis et l’authentification publique restent
-  différés. Aucune passerelle financière ou géographique n’est appelée.
+- La publication, les réservations, les annulations, les remboursements et
+  les avis passent par les [services métier](REGLES_METIER.md) et ne sont pas
+  déclenchables depuis EasyAdmin. L’authentification publique reste différée.
+  Aucune passerelle financière ou géographique n’est appelée.
