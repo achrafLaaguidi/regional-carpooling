@@ -12,3 +12,7 @@ La comparaison GitHub montre la refonte Twig, Tailwind CLI 4.3.5 verrouillé, co
 - Captures mobile/tablette/desktop : à produire et vérifier.
 
 Ne pas déclarer la phase terminée avant les contrôles effectifs. Phase 10 non commencée.
+
+## Extension administration demandée par l’utilisateur
+
+Thème CSS dédié `public/styles/admin.css` enregistré via EasyAdmin Assets ; dashboard à huit métriques réelles, formulaires autonomes et connexion/déconnexion habillés. Les styles Tailwind publics restent isolés afin de préserver Bootstrap/EasyAdmin. Aucun changement des autorisations, jetons CSRF, mutations ou migrations. Validation visuelle et régression admin : NOT RUN lors de cette modification.
