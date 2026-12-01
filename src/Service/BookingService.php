@@ -8,6 +8,7 @@ use App\Domain\{Time, TripPortion};
 use App\Entity\{Booking, Trip, User};
 use App\Enum\{BusinessError, TripStatus};
 use App\Exception\{BusinessRuleViolation, InconsistentTripData};
+use DateTimeImmutable;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
@@ -24,6 +25,13 @@ final class BookingService
     ) {
     }
 
+    public static function isOpenToNewReservations(Trip $trip, DateTimeImmutable $at): bool
+    {
+        $departure = ($trip->getStops()[0] ?? null)?->getScheduledDepartureAt();
+
+        return $trip->getStatus() === TripStatus::PUBLISHED && $departure !== null && Time::utc($at) < $departure;
+    }
+
     public function reserve(int $actorId, int $tripId, int $boardingStopId, int $alightingStopId, int $quantity, ?string $operationId = null): Booking
     {
         $reserve = function (Trip $trip) use ($actorId, $boardingStopId, $alightingStopId, $quantity): Booking {
@@ -32,8 +40,7 @@ final class BookingService
                 throw new BusinessRuleViolation(BusinessError::ACCESS_DENIED);
             }
             $at = Time::utc($this->clock->now());
-            $departure = ($trip->getStops()[0] ?? null)?->getScheduledDepartureAt();
-            if ($trip->getStatus() !== TripStatus::PUBLISHED || $departure === null || $at >= $departure
+            if (!self::isOpenToNewReservations($trip, $at)
                 || $quantity < 1 || $quantity > $trip->getSeatCapacity()
             ) {
                 throw new BusinessRuleViolation(BusinessError::BOOKING_NOT_ALLOWED);

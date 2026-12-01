@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Entity\User;
-use App\Enum\BusinessError;
+use App\Enum\{BookingStatus, BusinessError, TripStatus};
 use App\Exception\BusinessRuleViolation;
 use App\Form\ReviewType;
 use App\Repository\{BookingReadRepository, ReviewReadRepository, UserRepository};
@@ -13,6 +13,7 @@ use App\Service\ReviewService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\{Request, Response};
+use Symfony\Component\HttpKernel\Attribute\Cache;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
@@ -33,6 +34,7 @@ final class MemberController extends AbstractController
 
     #[Route('/reservations/{id<\d+>}/avis', name: 'app_review', methods: ['GET', 'POST'])]
     #[IsGranted('ROLE_USER')]
+    #[Cache(noStore: true)]
     public function review(int $id, Request $request, BookingReadRepository $bookings, ReviewService $reviews): Response
     {
         $user = $this->getUser();
@@ -41,7 +43,7 @@ final class MemberController extends AbstractController
         }
         $actor = $user->getId();
         $trip = $bookings->reviewTarget($id, $actor) ?? throw $this->createNotFoundException();
-        if ($trip['status'] !== 'completed' || $trip['trip_status'] !== 'completed') {
+        if (!ReviewService::isJourneyCompleted(TripStatus::from($trip['trip_status']), BookingStatus::from($trip['status']))) {
             throw $this->createAccessDeniedException('Seul un trajet effectué peut être évalué.');
         }
         $return = $trip['driver_id'] === $actor ? ['app_driver_trip', ['id' => $trip['trip_id']]] : ['app_passenger_booking', ['id' => $id]];

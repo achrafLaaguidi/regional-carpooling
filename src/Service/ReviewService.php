@@ -23,6 +23,11 @@ final class ReviewService
     ) {
     }
 
+    public static function isJourneyCompleted(TripStatus $trip, BookingStatus $booking): bool
+    {
+        return $trip === TripStatus::COMPLETED && $booking === BookingStatus::COMPLETED;
+    }
+
     public function submitReview(int $actorId, int $bookingId, int $rating, ?string $comment = null): Review
     {
         if ($rating < 1 || $rating > 5 || ($comment !== null && !mb_check_encoding($comment, 'UTF-8'))) {
@@ -44,7 +49,7 @@ final class ReviewService
                     default => throw new BusinessRuleViolation(BusinessError::ACCESS_DENIED),
                 };
                 if ($author->getId() === $recipient->getId()
-                    || $trip->getStatus() !== TripStatus::COMPLETED || $booking->getStatus() !== BookingStatus::COMPLETED
+                    || !self::isJourneyCompleted($trip->getStatus(), $booking->getStatus())
                 ) {
                     throw new BusinessRuleViolation(BusinessError::REVIEW_NOT_ALLOWED);
                 }

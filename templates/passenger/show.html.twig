@@ -22,5 +22,9 @@
         <p>Cette réservation ne peut plus être annulée.</p>
     {% endif %}
     {% if reviewable %}<p><a href="{{ path('app_review', {id: booking.id}) }}">Laisser un avis</a></p>{% endif %}
-    <p><a href="{{ path('app_passenger') }}">Mes réservations</a></p>
+    {% if booking.operation_id %}
+        <span hidden data-completed-booking-request="{{ booking.operation_id }}"></span>
+        <script src="{{ asset('styles/booking.js') }}" defer></script>
+    {% endif %}
+    <p><a href="{{ path('app_passenger') }}">Mes réservations</a>{% if booking.trip_status == 'published' %} · <a href="{{ path('app_trip_show', {id: booking.trip_id}) }}">Voir le trajet</a>{% endif %}</p>
 {% endblock %}

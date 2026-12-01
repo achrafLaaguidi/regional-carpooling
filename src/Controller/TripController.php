@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-use App\Domain\{Time, TripPortion};
+use App\Domain\TripPortion;
 use App\Entity\User;
 use App\Enum\{BusinessError, TripStatus};
 use App\Exception\BusinessRuleViolation;
@@ -15,9 +15,11 @@ use Psr\Clock\ClockInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\{Request, Response};
+use Symfony\Component\HttpKernel\Attribute\Cache;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
+#[Cache(noStore: true)]
 final class TripController extends AbstractController
 {
     #[Route('/trajets/{id<\d+>}', name: 'app_trip_show', methods: ['GET'])]
@@ -42,8 +44,7 @@ final class TripController extends AbstractController
             $price = $pricing->quote($portion, $quantity);
             $user = $this->getUser();
             if ($user instanceof User && $trip->getDriver()->getId() !== $user->getId()
-                && $trip->getStatus() === TripStatus::PUBLISHED
-                && $stops[0]->getScheduledDepartureAt() > Time::utc($clock->now())
+                && BookingService::isOpenToNewReservations($trip, $clock->now())
                 && $quantity <= $available
             ) {
                 $form = $this->bookingForm($id, ['from' => $from, 'to' => $to, 'quantity' => $quantity]);

@@ -6,6 +6,7 @@ namespace App\Controller;
 
 use App\Form\TripSearchType;
 use App\Service\TripSearch;
+use DateTimeImmutable;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\{Request, Response};
@@ -26,7 +27,9 @@ final class TripSearchController extends AbstractController
             } else {
                 $after = $request->query->getString('after');
                 $id = $request->query->getInt('afterId');
-                $cursor = $id > 0 && preg_match('/\A\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\z/', $after) ? [$after, $id] : null;
+                $parsed = $id > 0 && preg_match('/\A\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\z/', $after)
+                    ? DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', $after) : false;
+                $cursor = $parsed !== false && $parsed->format('Y-m-d H:i:s') === $after ? [$after, $id] : null;
                 $seats = $data['seats'] ?? 1;
                 $results = $search->search($data['origin']->getId(), $data['destination']->getId(), $data['date'], $seats, $cursor);
             }

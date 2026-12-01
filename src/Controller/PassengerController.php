@@ -9,9 +9,7 @@ use App\Entity\User;
 use App\Enum\{BookingStatus, BusinessError, TripStatus};
 use App\Exception\BusinessRuleViolation;
 use App\Repository\BookingReadRepository;
-use App\Service\CancellationService;
-use DateTimeImmutable;
-use DateTimeZone;
+use App\Service\{CancellationService, ReviewService};
 use Psr\Clock\ClockInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\{Request, Response};
@@ -44,7 +42,7 @@ final class PassengerController extends AbstractController
         try {
             $refund = CancellationPolicy::refundForBooking(
                 BookingStatus::from($booking['status']), TripStatus::from($booking['trip_status']), $booking['total_price_cents'],
-                $booking['departure'] === null ? null : new DateTimeImmutable($booking['departure'], new DateTimeZone('UTC')),
+                $booking['departure'],
                 Time::utc($clock->now()),
             );
         } catch (BusinessRuleViolation) {
@@ -53,7 +51,8 @@ final class PassengerController extends AbstractController
 
         return $this->render('passenger/show.html.twig', [
             'booking' => $booking, 'refund' => $refund,
-            'reviewable' => $booking['status'] === 'completed' && $booking['trip_status'] === 'completed' && !$bookings->hasReview($id, $actor),
+            'reviewable' => ReviewService::isJourneyCompleted(TripStatus::from($booking['trip_status']), BookingStatus::from($booking['status']))
+                && !$bookings->hasReview($id, $actor),
         ]);
     }
 
