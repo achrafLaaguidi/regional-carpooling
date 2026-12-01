@@ -259,3 +259,39 @@ des réponses justifiées sans imposer les réponses ou seuils ci-dessous.
 ### ADR-030 — Prix routier indicatif et consentement
 - **Statut :** implémentée. Hypothèse projet : 50 centimes MAD/km/passager par défaut. Arrondir chaque tronçon au centime le plus proche, demi vers le haut, en arithmétique entière ; le total est la somme des tronçons avec plafond `Money`.
 - **Écriture :** propriétaire uniquement, brouillon non verrouillé, choix explicite (distances seules, suggestion, prix ajustés). Aperçu calculé hors transaction. L’empreinte lie trajet, étapes, horaires, coordonnées, tronçons, prix existants, métriques proposées et barème. Après verrou Trip, les villes sont relues sous verrou partagé dans l’ordre des ID ; toute modification rend l’aperçu caduc. Pas de changement des règles d’annulation, d’idempotence, de l’authentification ou de l’historique financier.
+
+## Phase 9 — Livraison reproductible
+
+### ADR-031 — Runtime et réseau
+- **Statut :** implémentée. PHP 8.2/Apache en conteneur non-root, racine
+  `public/`, Symfony prod sans debug, démarrage vérifié sur volume neuf.
+  Les dépendances issues du lock et les assets EasyAdmin sont construits
+  séparément ; ni Composer ni dépendances de développement dans l’image
+  runtime. Contexte de build sur liste autorisée, y compris licence Leaflet.
+- **Réseau :** MySQL n’a aucun port publié ; init et MySQL utilisent un
+  réseau interne. L’application publie uniquement sur le loopback et
+  garde un accès sortant pour les providers configurés. Vérification
+  MySQL par son compte applicatif, puis santé HTTP/SQL.
+- **Limite :** mono-hôte, HTTPS requis avant exposition ; caches et sessions
+  locaux, sauvegardes opérationnelles à planifier. Le Compose de développement
+  et ses volumes ne sont pas utilisés par la livraison.
+
+### ADR-032 — Initialisation explicite et secrets
+- **Statut :** implémentée. Le service ponctuel attend MySQL et détient un
+  verrou nommé pendant les migrations et l’initialisation. L’application
+  attend sa fin réussie. Les trois migrations historiques restent inchangées.
+- **Démonstration :** uniquement sur la paire schéma/compte dédiée et avec
+  opt-in explicite, sous transaction et après contrôle des tables vides.
+  Réutiliser le jeu de 11 réservations existant et activer les deux membres
+  liés ; provisionner un admin séparé. Aucune réinitialisation de comptes
+  existants ni purge. L’autre mode ne crée aucun compte.
+- **Secrets :** génération OpenSSL, fichiers privés hors Git et hors image ;
+  mots de passe démo uniquement côté init, mot de passe root MySQL uniquement
+  côté DB. Le runtime conserve les cookies sécurisés.
+
+### ADR-033 — CI minimale
+- **Statut :** implémentée. Actions épinglées, permissions lecture seule,
+  PHP 8.2 et MySQL 8.4 avec identifiants éphémères dédiés. Cache des archives
+  Composer et installation verrouillée ; audit, migrations, schéma, linters,
+  PHPUnit, build Docker et validation Compose. Pas d'appel aux services
+  cartographiques ni de publication d'image.

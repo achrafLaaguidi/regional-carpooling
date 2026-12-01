@@ -8,9 +8,9 @@ trajets avec étapes ; les passagers recherchent et réservent une portion.
 
 ## État du projet
 
-La **phase 8** ajoute le géocodage, les itinéraires routiers, les cartes et
-les suggestions de prix au produit public de la phase 7. Le niveau 4
-a été validé en interne. Le back-office EasyAdmin reste indépendant sur
+La **phase 9** livre l’installation Docker complète, l’initialisation
+reproductible et la CI. Les niveaux 1 à 5 ont été validés en interne, sans
+préjuger de l’évaluation officielle. Le back-office EasyAdmin reste indépendant sur
 `/admin`. Les originaux du challenge ont été consultés localement ;
 ils restent exclus du dépôt.
 
@@ -20,7 +20,7 @@ ils restent exclus du dépôt.
 | 2 — Faire respecter les règles | Terminé et validé en interne — [preuves et limites](docs/VALIDATION_NIVEAU_2.md). Pas de note officielle EMC. |
 | 3 — En faire un produit | Terminé et validé en interne : comptes communs, recherche et réservation par portion, espace conducteur, profils et avis. |
 | 4 — S’ouvrir au monde | Terminé et validé en interne : Nominatim, OSRM, suggestion facultative par distance et carte interactive |
-| 5 — Livrer | Non terminé : Compose MySQL de développement uniquement |
+| 5 — Livrer | Terminé et validé en interne : démarrage Compose vérifié sur volumes neufs, initialisation, persistance et guide [INSTALL.md](INSTALL.md). |
 
 ## Technologies
 
@@ -28,8 +28,25 @@ ils restent exclus du dépôt.
   Git et dépôt GitHub public.
 - **Dans le socle :** Twig, composants Symfony Form, Validator et Security,
   PHPUnit, Symfony BrowserKit, HttpClient, Leaflet et EasyAdmin ; authentifications publique et administrative séparées.
-- **Reportés :** Bootstrap pour le site public et AssetMapper si utile, Docker
-  Compose pour le déploiement et GitHub Actions pour l'intégration continue.
+- **Reportés :** Bootstrap et AssetMapper restent facultatifs ; le runtime fourni utilise
+  Docker Compose et GitHub Actions vérifie les régressions.
+
+## Démarrage rapide avec Docker
+
+```bash
+bin/setup-docker --demo
+docker compose up --build -d --wait
+```
+
+Ouvrir **http://localhost:8080/**. Le générateur conserve les identifiants
+dans `.docker-local/` sans les afficher ni les versionner. Pour un mode
+sans comptes de démonstration, utiliser `bin/setup-docker` sans option
+dans une copie neuve. Voir [INSTALL.md](INSTALL.md) pour les identifiants
+locaux, ports, migrations, tests, sauvegarde, restauration et dépannage.
+
+Le [workflow GitHub Actions](.github/workflows/ci.yaml) vérifie PHP 8.2
+et MySQL sur un schéma isolé, puis construit le runtime et valide Compose.
+Il ne publie pas d’image. `compose.dev.yaml` reste indépendant.
 
 ## Installation locale
 
@@ -325,11 +342,11 @@ et la [frontière transactionnelle](docs/TRANSACTIONS.md).
   MySQL, des fixtures et de l'accueil.
 - `docs/` : [ERD et modèle](docs/MODELE.md), [décisions](docs/DECISIONS.md) et
   [rapport de validation niveau 2](docs/VALIDATION_NIVEAU_2.md),
-  [trace de phase 8](docs/ai/phase-08-geolocation.md).
+  [trace de phase 9](docs/ai/phase-09-deployment.md).
 
 ### Limites et suite
 
-Pas de paiement réel ni de déploiement complet. Les services cartographiques
+Pas de paiement réel. Le déploiement livré est local et mono-hôte ; exposition Internet et exploitation multi-instance ne sont pas couvertes. Les services cartographiques
 publics n’offrent pas de SLA ; le tracé disparaît si le cache expire ou est vidé,
 jusqu’au prochain calcul volontaire. Aucun débit de production n’a été mesuré. Les opérations de
 réservation utilisent le registre persistant d’[ADR-025](docs/DECISIONS.md#adr-025--idempotence-avant-réservation-publique).
@@ -338,5 +355,4 @@ pour ajouter ou retirer des étapes dans le formulaire conducteur. Les
 horaires de saisie du trajet exigent le décalage Casablanca explicite.
 
 La livraison devra conserver l'historique public et inclure une note
-conceptuelle d'une page en PDF. Le déploiement complet et `INSTALL.md`
-relèvent du niveau 5 ; l'archive IA de soumission est facultative.
+conceptuelle d'une page en PDF ; l'archive IA de soumission est facultative.
