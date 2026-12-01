@@ -5,6 +5,8 @@
     <p>{{ label.trip(trip.status.value) }} · {{ trip.seatCapacity }} place(s) · {{ trip.vehicle.brand }} {{ trip.vehicle.model }}</p>
     <h2>Itinéraire</h2>
     {{ include('trip/_itinerary.html.twig') }}
+    {{ include('trip/_map.html.twig') }}
+    <p><a href="{{ path('app_driver_route', {id: trip.id}) }}">Aperçu routier et suggestions de prix</a></p>
     <ul>
         {% for segment in trip.segments|sort((a, b) => a.fromStop.position <=> b.fromStop.position) %}
             <li>{{ segment.fromStop.city.name }} → {{ segment.toStop.city.name }} : {{ label.money(segment.priceCents) }} par place</li>

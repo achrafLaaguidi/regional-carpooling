@@ -8,6 +8,7 @@ use App\Domain\TripPortion;
 use App\Entity\User;
 use App\Enum\{BusinessError, TripStatus};
 use App\Exception\BusinessRuleViolation;
+use App\Geo\TripRouting;
 use App\Form\BookingType;
 use App\Repository\{ReviewReadRepository, TripRepository};
 use App\Service\{AvailabilityService, BookingService, PricingService};
@@ -25,7 +26,7 @@ final class TripController extends AbstractController
     #[Route('/trajets/{id<\d+>}', name: 'app_trip_show', methods: ['GET'])]
     public function show(
         int $id, Request $request, TripRepository $trips, AvailabilityService $availability,
-        PricingService $pricing, ReviewReadRepository $reviews, ClockInterface $clock,
+        PricingService $pricing, ReviewReadRepository $reviews, ClockInterface $clock, TripRouting $routing,
     ): Response {
         $trip = $trips->withItineraries([$id])[$id] ?? null;
         if ($trip === null || !in_array($trip->getStatus(), [TripStatus::PUBLISHED, TripStatus::IN_PROGRESS], true)) {
@@ -54,7 +55,7 @@ final class TripController extends AbstractController
         }
 
         return $this->render('trip/show.html.twig', [
-            'trip' => $trip, 'portion' => $portion, 'price' => $price, 'available' => $available,
+            'trip' => $trip, 'map' => $routing->view($trip), 'portion' => $portion, 'price' => $price, 'available' => $available,
             'from' => $from, 'to' => $to, 'quantity' => $quantity, 'error' => $error, 'bookingForm' => $form,
             'rating' => $reviews->summary($trip->getDriver()->getId()),
         ]);

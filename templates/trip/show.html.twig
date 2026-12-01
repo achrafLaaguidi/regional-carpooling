@@ -8,6 +8,7 @@
     <p>Véhicule : {{ trip.vehicle.brand }} {{ trip.vehicle.model }} · {{ trip.vehicle.color }}</p>
     <h2>Itinéraire</h2>
     {{ include('trip/_itinerary.html.twig') }}
+    {{ include('trip/_map.html.twig') }}
     <section class="panel">
         <h2>Votre portion</h2>
         <form action="{{ path('app_trip_show', {id: trip.id}) }}" method="get">

@@ -55,6 +55,7 @@ final class TripRouting
         $route = $fetch ? $this->router->route($snapshot['points']) : $this->router->cached($snapshot['points']);
         $suggestion = null;
         if ($route !== null) {
+            $snapshot['fingerprint'] = $this->consentFingerprint($snapshot['fingerprint'], $route);
             try {
                 $suggestion = $this->pricing->suggest($route['legs']);
             } catch (MapFailure) {
@@ -70,10 +71,10 @@ final class TripRouting
         $this->assertOwner($trip, $actor);
         self::assertDraft($trip);
         $snapshot = $this->snapshot($trip);
-        if (!hash_equals($snapshot['fingerprint'], $fingerprint)) {
+        $route = $this->router->cached($snapshot['points']) ?? throw new MapFailure('stale');
+        if (!hash_equals($this->consentFingerprint($snapshot['fingerprint'], $route), $fingerprint)) {
             throw new MapFailure('stale');
         }
-        $route = $this->router->cached($snapshot['points']) ?? throw new MapFailure('stale');
         $suggestion = match ($mode) {
             'distances' => null,
             'suggested' => $this->pricing->suggest($route['legs'])['segments'],
@@ -92,13 +93,18 @@ final class TripRouting
                 [$ids], [ArrayParameterType::INTEGER],
             );
             $current = $this->snapshot($fresh, $coordinates);
-            if (!hash_equals($current['fingerprint'], $fingerprint)) {
+            if (!hash_equals($this->consentFingerprint($current['fingerprint'], $route), $fingerprint)) {
                 throw new MapFailure('stale');
             }
             foreach ($current['segments'] as $i => $segment) {
                 $segment->reviseDraftPricing($suggestion[$i] ?? $segment->getPriceCents(), $route['legs'][$i]);
             }
         });
+    }
+
+    private function consentFingerprint(string $itinerary, array $route): string
+    {
+        return hash('sha256', json_encode([$itinerary, $this->pricing->rate, $route['legs'], $route['distance'], $route['seconds']], JSON_THROW_ON_ERROR));
     }
 
     private function snapshot(Trip $trip, ?array $coordinates = null): array

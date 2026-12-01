@@ -1,0 +1,50 @@
+{% extends 'public.html.twig' %}
+{% import 'trip/_labels.html.twig' as label %}
+{% block title %}Aperçu routier — Covoiturage régional{% endblock %}
+{% block content %}
+<h1>Aperçu routier</h1>
+<p><a href="{{ path('app_driver_trip', {id: trip.id}) }}">Retour à mon trajet</a></p>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{{ include('trip/_itinerary.html.twig') }}
+{{ include('trip/_map.html.twig') }}
+<form method="post" action="{{ path('app_driver_route', {id: trip.id}) }}">
+    <input type="hidden" name="_token" value="{{ csrf_token('route_preview_' ~ trip.id) }}">
+    <button type="submit">Calculer l’itinéraire routier</button>
+</form>
+{% if preview and preview.route %}
+    <section class="card">
+        <h2>Suggestion facultative</h2>
+        <p>Barème indicatif : {{ label.money(preview.rate) }}/km par passager. Les prix restent inchangés sans votre accord.</p>
+        {% if preview.prices %}
+            <p>Total suggéré pour l’itinéraire : <strong>{{ label.money(preview.prices.total) }}</strong> par passager.</p>
+        {% else %}
+            <p>Le barème ne fournit pas de suggestion dans les limites autorisées. Vous pouvez garder ou saisir vos prix.</p>
+        {% endif %}
+        {% set editable = trip.status.value == 'draft' and not trip.itineraryLockedAt %}
+        {% if editable %}
+        <form method="post" action="{{ path('app_driver_route_apply', {id: trip.id}) }}">
+            <input type="hidden" name="_token" value="{{ csrf_token('route_apply_' ~ trip.id) }}">
+            <input type="hidden" name="fingerprint" value="{{ preview.fingerprint }}">
+        {% endif %}
+        <ol>
+        {% for segment in preview.segments %}
+            <li>
+                {{ segment.fromStop.city.name }} → {{ segment.toStop.city.name }} : {{ (preview.route.legs[loop.index0] / 1000)|number_format(2, ',', ' ') }} km ;
+                prix enregistré {{ label.money(segment.priceCents) }}
+                {% if preview.prices %} · suggéré {{ label.money(preview.prices.segments[loop.index0]) }}{% endif %}
+                {% if editable %}
+                    <label for="route-price-{{ loop.index0 }}">Prix manuel (centimes MAD)</label>
+                    <input id="route-price-{{ loop.index0 }}" name="prices[]" inputmode="numeric" maxlength="9" value="{{ preview.prices ? preview.prices.segments[loop.index0] : segment.priceCents }}">
+                {% endif %}
+            </li>
+        {% endfor %}
+        </ol>
+        {% if editable %}
+            <button type="submit" name="mode" value="distances">Enregistrer les distances sans changer les prix</button>
+            {% if preview.prices %}<button type="submit" name="mode" value="suggested">Accepter les prix suggérés</button>{% endif %}
+            <button type="submit" name="mode" value="manual">Appliquer les prix saisis</button>
+        </form>
+        {% else %}<p>Trajet en lecture seule : aucun prix ni distance enregistrée ne peut être modifié.</p>{% endif %}
+    </section>
+{% endif %}
+{% endblock %}

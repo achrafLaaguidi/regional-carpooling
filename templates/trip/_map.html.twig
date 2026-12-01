@@ -1,0 +1,19 @@
+<section class="card" aria-label="Carte du trajet">
+    <h2>Carte du trajet</h2>
+    {% if map.route %}
+        <p>Distance routière : {{ (map.route.distance / 1000)|number_format(1, ',', ' ') }} km · Durée estimée : {{ (map.route.seconds / 60)|round }} min (OSRM, sans trafic en direct).</p>
+    {% else %}
+        <p>Tracé routier indisponible. Consultez les étapes et horaires ci-dessus.</p>
+    {% endif %}
+    {% if map.markers %}
+        <div data-route-map="{{ map|json_encode|e('html_attr') }}">
+            <button type="button" data-show-map hidden>Afficher la carte interactive</button>
+            <div class="trip-map" data-map-canvas hidden aria-label="Étapes de l’itinéraire"></div>
+            <p data-map-status role="status" hidden></p>
+        </div>
+        <script src="{{ asset('vendor/leaflet/leaflet.js') }}" defer></script>
+        <script src="{{ asset('styles/trip-map.js') }}" defer></script>
+    {% endif %}
+    <p>Données © <a href="https://www.openstreetmap.org/copyright">contributeurs OpenStreetMap</a> ·
+        <a href="https://www.openstreetmap.org/fixthemap">Signaler un problème cartographique</a></p>
+</section>

@@ -1,3 +1,5 @@
+@import url("../vendor/leaflet/leaflet.css");
+
 :root {
     color-scheme: light;
     font-family: system-ui, sans-serif;
@@ -26,3 +28,5 @@ button { margin-top: 1rem; padding: .55rem .95rem; background: #075e48; color: #
 select, textarea { box-sizing: border-box; width: 100%; padding: .55rem; font: inherit; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
 .actions form { display: inline; }
+
+.trip-map { width: 100%; height: clamp(15rem, 52vw, 28rem); margin-top: .8rem; background: #e9eeeb; }

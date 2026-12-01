@@ -1,0 +1,5 @@
+
+# Keep the exact upstream Leaflet 1.9.4 bytes for reproducible asset hashes.
+public/vendor/leaflet/*.css -text whitespace=cr-at-eol
+public/vendor/leaflet/*.js -text whitespace=cr-at-eol
+public/vendor/leaflet/LICENSE -text whitespace=cr-at-eol

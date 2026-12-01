@@ -8,6 +8,7 @@ use App\Domain\Time;
 use App\Entity\User;
 use App\Enum\{BusinessError, TripStatus};
 use App\Exception\BusinessRuleViolation;
+use App\Geo\TripRouting;
 use App\Form\{DraftTripType, VehicleType};
 use App\Repository\{BookingReadRepository, TripRepository};
 use App\Service\{CancellationService, DraftTripEditor, DriverGarage, TripLifecycleService};
@@ -116,7 +117,7 @@ final class DriverController extends AbstractController
 
     #[Route('/trajets/{id<\d+>}', name: 'app_driver_trip', methods: ['GET'])]
     public function trip(
-        int $id, Request $request, DraftTripEditor $editor, TripRepository $trips, BookingReadRepository $bookings, ClockInterface $clock,
+        int $id, Request $request, DraftTripEditor $editor, TripRepository $trips, BookingReadRepository $bookings, ClockInterface $clock, TripRouting $routing,
     ): Response {
         $actor = $this->actor();
         $this->owned(fn () => $editor->owned($actor, $id));
@@ -135,7 +136,7 @@ final class DriverController extends AbstractController
         };
 
         return $this->render('driver/trip.html.twig', [
-            'trip' => $trip, 'passengers' => array_slice($rows, 0, 20), 'actions' => $actions,
+            'trip' => $trip, 'map' => $routing->view($trip), 'passengers' => array_slice($rows, 0, 20), 'actions' => $actions,
             'page' => $page, 'next' => count($rows) > 20,
         ]);
     }

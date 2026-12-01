@@ -20,6 +20,7 @@
             <button type="button" data-add-stop>Ajouter une étape</button>
             <button type="submit">Enregistrer le brouillon</button>
         {{ form_end(form) }}
+        {% if trip %}<p><a href="{{ path('app_driver_route', {id: trip.id}) }}">Aperçu routier du brouillon enregistré</a> (enregistrez d’abord les changements).</p>{% endif %}
         <p><a href="{{ path('app_driver') }}">Retour à l’espace conducteur</a></p>
     </section>
     <script src="{{ asset('styles/draft-stops.js') }}" defer></script>
