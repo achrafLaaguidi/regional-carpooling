@@ -2,6 +2,7 @@
 FROM php:8.2.36-apache-bookworm@sha256:0937763605b7a1fa3070dc0682fe367b5974e3eb6aba2d3a44bb5f8b3469c93f AS php-base
 RUN sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources \
  && apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
  && apt-get install -y --no-install-recommends libicu-dev libonig-dev unzip \
  && docker-php-ext-install -j2 pdo_mysql intl mbstring opcache \
  && apt-mark manual libicu72 libonig5 \
@@ -58,6 +59,12 @@ RUN composer dump-autoload --no-scripts --no-interaction
 CMD ["php", "bin/phpunit"]
 
 FROM php-base AS runtime
+# Runtime does not compile PHP extensions; remove inherited build tooling and headers.
+RUN apt-get update \
+ && apt-get purge -y --auto-remove $PHPIZE_DEPS linux-libc-dev \
+ && rm -rf /var/lib/apt/lists/* \
+ && php -m \
+ && apache2ctl -t
 WORKDIR /app
 ENV APP_ENV=prod APP_DEBUG=0
 COPY --from=build /app /app
