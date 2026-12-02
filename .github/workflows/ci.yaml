@@ -32,6 +32,14 @@ jobs:
             - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
               with:
                   persist-credentials: false
+                  fetch-depth: 0
+            - name: Scan tracked source and Git history for secrets
+              run: |
+                  set -eu
+                  source_dir=$(mktemp -d)
+                  git archive HEAD | tar -x -C "$source_dir"
+                  docker run --rm -v "$source_dir:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.24.3 dir /repo --redact=100 --verbose --no-banner
+                  docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.24.3 git /repo --log-opts='--all' --redact=100 --verbose --no-banner
             - uses: shivammathur/setup-php@accd6127cb78bee3e8082180cb391013d204ef9f # 2.37.0
               with:
                   php-version: '8.2'
@@ -81,10 +89,6 @@ jobs:
                   docker compose config --quiet
             - name: Audit frontend dependencies
               run: npm audit --audit-level=high
-
-            - name: Scan repository for secrets
-              run: |
-                  docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.24.3 dir /repo --redact --no-banner
 
             - name: Static analysis
               run: |
