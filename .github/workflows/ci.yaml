@@ -92,7 +92,7 @@ jobs:
 
             - name: Static analysis
               run: |
-                  docker run --rm -v "$PWD:/src:ro" semgrep/semgrep:1.120.0 semgrep scan --config p/php --config p/javascript --config p/security-audit --error --metrics=off /src
+                  docker run --rm -v "$PWD:/src:ro" semgrep/semgrep:1.120.0 semgrep scan --config p/php --config p/javascript --config p/security-audit --config /src/.semgrep/twig.yml --exclude-rule generic.html-templates.security.var-in-href.var-in-href --error --metrics=off /src
 
             - name: Scan runtime image
               run: |
