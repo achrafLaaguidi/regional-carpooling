@@ -38,6 +38,10 @@ ou architecture applicative n’a été modifiée.
 - Image publique tirée par digest et testée sur un projet jetable ;
   restauration sur un autre volume. Aucun environnement de développement
   ou de production utilisé pour les écritures de vérification.
+- Géocodage live : première demande indisponible ; la relance espacée a
+  rendu un HTTP 200. Le navigateur a lu la page avant la réponse : le
+  journal HTTP et la présence des coordonnées en base ont permis de
+  conclure. Le calcul OSRM a affiché le prix suggéré et le tracé Leaflet.
 - [Audit et preuves](../AUDIT-FINAL.md), y compris les vérifications
   non exécutées et le PDF encore requis. Cette trace publique ne remplace
   pas une archive d’export IA. Les logs privés, secrets et dumps ne sont
