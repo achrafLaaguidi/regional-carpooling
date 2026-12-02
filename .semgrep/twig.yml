@@ -6,4 +6,4 @@ rules:
     paths:
       include:
         - "*.html.twig"
-    pattern-regex: '(?i)\bhref\s*=\s*["\x27]\s*\{\{\s*(?!path\s*\()[^}]+\}\}'
+    pattern-regex: '(?i)\bhref\s*=\s*["\x27]\s*\{\{(?!\s*path\s*\()[^}]+\}\}'
