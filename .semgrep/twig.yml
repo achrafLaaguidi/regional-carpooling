@@ -2,8 +2,29 @@ rules:
   - id: twig-unsafe-dynamic-href
     languages: [generic]
     severity: ERROR
-    message: Use Symfony path() for internal links or a constant local CSS asset; validate external URL schemes explicitly.
+    message: Use an unmodified Symfony path() link or a constant local CSS asset; review other dynamic href values.
     paths:
       include:
         - "*.html.twig"
-    pattern-regex: '(?i)\bhref\s*=\s*["\x27]\s*\{\{(?!\s*(?:path\s*\(|asset\s*\(\s*(?:\x27(?:styles|vendor/leaflet)/[A-Za-z0-9_-]+\.css\x27|"(?:styles|vendor/leaflet)/[A-Za-z0-9_-]+\.css")\s*\)\s*\}\}))[\s\S]*?\}\}'
+    pattern-regex: |-
+      (?ix)
+      (?(DEFINE)
+        (?<args> \( (?: [^()"'\x7b\x7d]++ | (?&map) | (?&str) | (?&args) )* \) )
+        (?<map> \{ (?: [^()"'\x7b\x7d]++ | (?&map) | (?&str) | (?&args) )* \} )
+        (?<str> "[^"\\]*(?:\\.[^"\\]*)*" | '[^'\\]*(?:\\.[^'\\]*)*' )
+      )
+      (?<![\w:-])href\s*=\s*
+      (?!
+        (?<quote>["'])\s*\{\{\s*
+        (?:
+          path\s*(?&args)
+          | asset\s*\(\s*(?<css>["'])(?:styles|vendor/leaflet)/[a-z0-9_-]+\.css\k<css>\s*\)
+        )
+        \s*\}\}\s*\k<quote>
+      )
+      (?:
+        "(?:(?!\{[{%])[^"<>])*
+        | '(?:(?!\{[{%])[^'<>])*
+        | (?:(?!\{[{%])[^"'\s<>])*
+      )
+      \{[{%]

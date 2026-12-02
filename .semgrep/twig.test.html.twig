@@ -1,0 +1,24 @@
+// ok: twig-unsafe-dynamic-href
+<a href="{{ path('app_home') }}">Accueil</a>
+// ok: twig-unsafe-dynamic-href
+<a href='{{ path(route, {query: {term: term|default("all")}}) }}'>Recherche</a>
+// ok: twig-unsafe-dynamic-href
+<link rel="stylesheet" href="{{ asset('styles/app.css') }}">
+// ok: twig-unsafe-dynamic-href
+<a href="#section">Section</a>
+// ruleid: twig-unsafe-dynamic-href
+<a href="{{ destination }}">Destination</a>
+// ruleid: twig-unsafe-dynamic-href
+<a HREF = '{{ asset(filename) }}'>Fichier</a>
+// ruleid: twig-unsafe-dynamic-href
+<a href={{ destination }}>Destination</a>
+// ruleid: twig-unsafe-dynamic-href
+<a href="prefix{{ destination }}">Destination</a>
+// ruleid: twig-unsafe-dynamic-href
+<a href="{% if show %}{{ destination }}{% endif %}">Destination</a>
+// ruleid: twig-unsafe-dynamic-href
+<a href="{{ path('app_home') ~ destination }}">Destination</a>
+// ruleid: twig-unsafe-dynamic-href
+<a href="{{ path('app_home')|raw }}">Destination</a>
+// ruleid: twig-unsafe-dynamic-href
+<a href="{{ path('app_home') }}{{ destination }}">Destination</a>
