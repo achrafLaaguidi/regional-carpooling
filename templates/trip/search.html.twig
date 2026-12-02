@@ -19,7 +19,7 @@
                     {% set url = path('app_trip_show', {id: item.trip.id, from: boarding.id, to: alighting.id, quantity: quantity}) %}
                     <article class="card result-card">
                         <div class="stack">
-                            <h3><a class="no-prose-link" href="{{ url }}">{{ boarding.city.name }} → {{ alighting.city.name }}</a></h3>
+                            <h3><a class="no-prose-link" href="{{ path('app_trip_show', {id: item.trip.id, from: boarding.id, to: alighting.id, quantity: quantity}) }}">{{ boarding.city.name }} → {{ alighting.city.name }}</a></h3>
                             <ol class="timeline" aria-label="Horaires de la portion">
                                 <li><strong>{{ boarding.city.name }}</strong><time class="time" datetime="{{ boarding.scheduledDepartureAt|date('c', 'Africa/Casablanca') }}">Départ · {{ boarding.scheduledDepartureAt|date('d/m/Y H:i', 'Africa/Casablanca') }}</time></li>
                                 <li><strong>{{ alighting.city.name }}</strong><time class="time" datetime="{{ alighting.scheduledArrivalAt|date('c', 'Africa/Casablanca') }}">Arrivée · {{ alighting.scheduledArrivalAt|date('d/m/Y H:i', 'Africa/Casablanca') }}</time></li>
@@ -34,14 +34,14 @@
                         <aside class="stack result-side" aria-label="Places et tarif">
                             <span class="badge">{{ item.available }} place(s) disponible(s)</span>
                             <div><p class="result-price">{{ label.money(item.price.totalPriceCents) }}</p><p class="text-sm text-muted">Pour {{ quantity }} place(s)</p></div>
-                            <a class="btn btn-secondary" href="{{ url }}" aria-label="Voir le trajet de {{ boarding.city.name }} à {{ alighting.city.name }}">Voir le trajet {{ include('ui/_icon.html.twig', {name:'arrow'}, with_context = false) }}</a>
+                            <a class="btn btn-secondary" href="{{ path('app_trip_show', {id: item.trip.id, from: boarding.id, to: alighting.id, quantity: quantity}) }}" aria-label="Voir le trajet de {{ boarding.city.name }} à {{ alighting.city.name }}">Voir le trajet {{ include('ui/_icon.html.twig', {name:'arrow'}, with_context = false) }}</a>
                         </aside>
                     </article>
                 {% else %}
                     {{ include('ui/_empty.html.twig', {message: 'Aucun trajet ne correspond à cette recherche.', detail: 'Essayez une autre date, une autre ville ou un nombre de places différent.'}) }}
                 {% endfor %}
                 {% if results.next %}
-                    {{ include('ui/_pagination.html.twig', {following: path('app_trip_search', {trip_search: app.request.query.all('trip_search'), after: results.next[0], afterId: results.next[1]})}, with_context = false) }}
+                    {{ include('ui/_pagination.html.twig', {route: 'app_trip_search', following: {trip_search: app.request.query.all('trip_search'), after: results.next[0], afterId: results.next[1]}}, with_context = false) }}
                 {% endif %}
             </section>
         {% else %}
