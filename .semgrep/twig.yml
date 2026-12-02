@@ -1,0 +1,9 @@
+rules:
+  - id: twig-unsafe-dynamic-href
+    languages: [generic]
+    severity: ERROR
+    message: Use Symfony path() for internal links; validate external URL schemes explicitly.
+    paths:
+      include:
+        - "*.html.twig"
+    pattern-regex: '(?i)\bhref\s*=\s*["\x27]\s*\{\{\s*(?!path\s*\()[^}]+\}\}'
