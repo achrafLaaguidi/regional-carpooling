@@ -30,8 +30,8 @@
             {% endfor %}
             {% set args = {view: history ? 'history' : 'current'} %}
             {{ include('ui/_pagination.html.twig', {
-                previous: page > 1 ? path('app_driver', args|merge({page: page - 1})) : null,
-                following: next ? path('app_driver', args|merge({page: page + 1})) : null
+                route: 'app_driver', previous: page > 1 ? args|merge({page: page - 1}) : null,
+                following: next ? args|merge({page: page + 1}) : null
             }, with_context = false) }}
         </section>
         <section class="stack">
