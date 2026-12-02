@@ -76,6 +76,43 @@ final class PublicProductTest extends AdminWebTestCase
         self::assertSelectorNotExists('[rel=next]');
     }
 
+    public function testEmptyPagesRetainNavigationAndDashboardActions(): void
+    {
+        $this->signIn($this->memberId);
+        $this->browser->request('GET', '/conducteur?view=history&page=2');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorExists('.empty-state strong');
+        self::assertSelectorExists('main a[href="/conducteur/trajets/nouveau"]');
+        self::assertSelectorExists('main a[href="/conducteur/vehicules/nouveau"]');
+        self::assertSelectorExists('a[rel="prev"][href="/conducteur?view=history&page=1"]');
+
+        $this->browser->request('GET', '/passager?view=history&page=2');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorExists('.empty-state strong');
+        self::assertSelectorExists('main a[href="/trajets"]');
+        self::assertSelectorExists('a[rel="prev"][href="/passager?view=history&page=1"]');
+
+        $trip = $this->freeTrip();
+        $this->signIn($this->fixtureUser(3));
+        $path = '/conducteur/trajets/'.$trip;
+        $this->browser->request('GET', $path.'?page=2');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.empty-state', 'Aucun passager');
+        self::assertSelectorExists('a[rel="prev"][href="'.$path.'?page=1"]');
+        $this->browser->clickLink('Page précédente');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorNotExists('a[rel="prev"]');
+
+        $path = '/membres/'.$this->memberId;
+        $this->browser->request('GET', $path.'?page=2');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.empty-state', 'Aucun avis');
+        self::assertSelectorExists('a[rel="prev"][href="'.$path.'?page=1"]');
+        $this->browser->clickLink('Page précédente');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorNotExists('a[rel="prev"]');
+    }
+
     public function testBookingRequiresAuthenticationCsrfAndOffersIdempotentSimulatedPayment(): void
     {
         $trip = $this->freeTrip();

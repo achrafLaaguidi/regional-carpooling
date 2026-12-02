@@ -22,12 +22,13 @@
                     {% if review.comment %}<p class="whitespace-pre-line">{{ review.comment }}</p>{% endif %}
                 </article>
             {% endfor %}
-            {{ include('ui/_pagination.html.twig', {
-                previous: page > 1 ? path('app_member_show', {id: id, page: page - 1}) : null,
-                following: next ? path('app_member_show', {id: id, page: page + 1}) : null
-            }, with_context = false) }}
         {% else %}
             {{ include('ui/_empty.html.twig', {message: 'Aucun avis reçu pour le moment.', icon: 'star'}) }}
         {% endif %}
+        {{ include('ui/_pagination.html.twig', {
+            route: 'app_member_show',
+            previous: page > 1 ? {id: id, page: page - 1} : null,
+            following: next ? {id: id, page: page + 1} : null
+        }, with_context = false) }}
     </section>
 {% endblock %}

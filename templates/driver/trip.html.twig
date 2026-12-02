@@ -68,8 +68,9 @@
                 {{ include('ui/_empty.html.twig', {message: 'Aucun passager pour ce trajet.', icon: 'users'}) }}
             {% endfor %}
             {{ include('ui/_pagination.html.twig', {
-                previous: page > 1 ? path('app_driver_trip', {id: trip.id, page: page - 1}) : null,
-                following: next ? path('app_driver_trip', {id: trip.id, page: page + 1}) : null
+                route: 'app_driver_trip',
+                previous: page > 1 ? {id: trip.id, page: page - 1} : null,
+                following: next ? {id: trip.id, page: page + 1} : null
             }, with_context = false) }}
         </section>
     </div>
