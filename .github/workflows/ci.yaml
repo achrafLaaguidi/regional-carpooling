@@ -79,3 +79,36 @@ jobs:
                   docker run --rm --entrypoint sh regional-carpooling-ci -ec 'test -s public/styles/app.css && ! command -v node && ! command -v npm'
                   bin/setup-docker --demo
                   docker compose config --quiet
+            - name: Audit frontend dependencies
+              run: npm audit --audit-level=high
+
+            - name: Scan repository for secrets
+              run: |
+                  docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.24.3 dir /repo --redact --no-banner
+
+            - name: Static analysis
+              run: |
+                  docker run --rm -v "$PWD:/src:ro" semgrep/semgrep:1.120.0 semgrep scan --config p/php --config p/javascript --config p/security-audit --error --metrics=off /src
+
+            - name: Scan runtime image
+              run: |
+                  docker save regional-carpooling-ci -o "$RUNNER_TEMP/runtime.tar"
+                  docker run --rm -v "$RUNNER_TEMP:/scan" aquasec/trivy:0.69.3 image --input /scan/runtime.tar --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
+                  docker run --rm -v "$RUNNER_TEMP:/scan" aquasec/trivy:0.69.3 image --input /scan/runtime.tar --format cyclonedx --output /scan/sbom.json
+
+            - name: Publish verified image
+              if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+              env:
+                  DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+                  DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+              run: |
+                  set -eu
+                  test "$DOCKERHUB_USERNAME" = achraflaaguidi
+                  test -n "$DOCKERHUB_TOKEN"
+                  trap 'docker logout >/dev/null 2>&1 || true' EXIT
+                  printf '%s' "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+                  image=achraflaaguidi/regional-carpooling
+                  docker tag regional-carpooling-ci "$image:sha-$GITHUB_SHA"
+                  docker tag regional-carpooling-ci "$image:latest"
+                  docker push "$image:sha-$GITHUB_SHA"
+                  docker push "$image:latest"
