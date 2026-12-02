@@ -2,8 +2,8 @@ rules:
   - id: twig-unsafe-dynamic-href
     languages: [generic]
     severity: ERROR
-    message: Use Symfony path() for internal links; validate external URL schemes explicitly.
+    message: Use Symfony path() for internal links or a constant local CSS asset; validate external URL schemes explicitly.
     paths:
       include:
         - "*.html.twig"
-    pattern-regex: '(?i)\bhref\s*=\s*["\x27]\s*\{\{(?!\s*path\s*\()[^}]+\}\}'
+    pattern-regex: '(?i)\bhref\s*=\s*["\x27]\s*\{\{(?!\s*(?:path\s*\(|asset\s*\(\s*(?:\x27(?:styles|vendor/leaflet)/[A-Za-z0-9_-]+\.css\x27|"(?:styles|vendor/leaflet)/[A-Za-z0-9_-]+\.css")\s*\)\s*\}\}))[\s\S]*?\}\}'
