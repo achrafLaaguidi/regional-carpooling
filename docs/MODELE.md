@@ -244,12 +244,14 @@ géométrie ni durée de routage n’est persistée dans MySQL.
 
 ## Traçabilité
 
-| Besoin EMC | Entités | Protection SQL | Protection applicative | État | Suite |
-| --- | --- | --- | --- | --- | --- |
-| Trajets, villes, étapes, prix/capacité | City, Vehicle, Trip, TripStop, TripSegment | FK, unicités, CHECK | Publication protégée | Back-office et services | Interface conducteur |
-| Réservations de portions sans surréservation | Booking, Trip, TripSegment | FK, quantité positive, index | Bornes, appartenance, verrou et calcul | Acceptation essentielle | Stress P5 |
-| Annulations distinctes, paiement simulé | Booking, Payment | FK, unicité, bornes | Propriété, échéance et remboursement atomique | Implémenté | Vérifications étendues P5 |
-| Avis après trajet | Review, Booking, User | FK, note, auteur unique | Participants et achèvement vérifiés | Implémenté | Interface publique |
-| Comptes, recherche et tableaux de bord | User, Trip, TripStop, Booking | Courriel et index de recherche | Rôles techniques ; interfaces non livrées | Préparé | P3 et suivantes |
-| Prix routier et carte | City, TripSegment | Coordonnées bornées, distance facultative | Nominatim, OSRM, barème indicatif et carte | Implémenté | Services publics sans SLA |
-| Livraison reproductible | Schéma MySQL | Migrations Doctrine | Compose MySQL dev seulement | Partiel | Phase livraison |
+| Besoin EMC | Entités | Protection SQL | Protection applicative |
+| --- | --- | --- | --- |
+| Trajets, villes, étapes, prix et capacité | City, Vehicle, Trip, TripStop, TripSegment | FK, unicités, CHECK | Gestion conducteur et administrative, publication protégée |
+| Réservations sans surréservation | Booking, BookingRequest, Trip, TripSegment | FK, quantités, unicités, index | Verrou du trajet, disponibilité segmentée et idempotence |
+| Annulations et paiement simulé | Booking, Payment | FK, unicité, bornes | Propriété, échéance et remboursement atomique |
+| Avis après trajet | Review, Booking, User | FK, note, auteur unique | Participants et achèvement vérifiés |
+| Comptes, recherche et espaces | User, Trip, TripStop, Booking | Courriel unique et index | Un compte membre pour les deux usages et lectures filtrées par acteur |
+| Prix routier et carte | City, TripSegment, MapProviderQuota | Coordonnées bornées, distance facultative | Nominatim, OSRM, quota partagé et suggestion sans modifier les réservations |
+| Livraison reproductible | Schéma MySQL | Migrations Doctrine | Compose : base isolée, migrations et démonstration optionnelle |
+
+Voir le [rapport d’audit final](AUDIT-FINAL.md) pour les résultats d’exécution.

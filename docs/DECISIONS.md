@@ -67,8 +67,11 @@ Les ADR 001–007 concernent le socle. Les politiques de phase 2 sont des choix 
 
 ## Questions métier du sujet 3 et décisions de phase 2
 
-Les trois sources officielles Markdown locales ont été lues. Elles demandent
-des réponses justifiées sans imposer les réponses ou seuils ci-dessous.
+Les trois sources officielles Markdown locales ont été lues. Les cinq
+réponses exigées sont les ADR 008 à 012, dans l’ordre de l’énoncé :
+réutilisation des places, prix d’une portion, verrouillage de l’itinéraire,
+réservation de plusieurs places, auteurs et moment des avis. Les intitulés,
+réponses et justifications historiques sont conservés ci-dessous.
 
 ### ADR-008 — Une place libérée à une étape intermédiaire peut-elle être revendue ?
 - **Date :** 30 novembre 2026. **Statut :** adoptée.

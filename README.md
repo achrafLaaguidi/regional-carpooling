@@ -8,23 +8,18 @@ trajets avec étapes ; les passagers recherchent et réservent une portion.
 
 ## État du projet
 
-La **phase 9** livre l’installation Docker complète, l’initialisation
-reproductible et la CI. Les niveaux 1 à 5 ont été validés en interne, sans
-préjuger de l’évaluation officielle. Le back-office EasyAdmin reste indépendant sur
-`/admin`. Les originaux du challenge ont été consultés localement ;
-ils restent exclus du dépôt.
+Les cinq niveaux sont implémentés. Le [rapport d’audit final](docs/AUDIT-FINAL.md)
+distingue les contrôles exécutés, leurs limites et les livrables encore à
+joindre. Ce n’est pas une validation officielle d’EMC. Les énoncés du challenge
+ont été consultés localement et ne sont pas versionnés.
 
-La **phase 9.5** modernise l’interface publique : recherche, trajets,
-espaces passager et conducteur, comptes et avis. Elle conserve Twig,
-les parcours existants et le back-office indépendant.
-
-| Niveau officiel | État du projet |
+| Niveau officiel | Fonctionnalités livrées |
 | --- | --- |
-| 1 — Modéliser | Terminé côté implémentation : schéma, migration, données et gestion administrative des objets principaux |
-| 2 — Faire respecter les règles | Terminé et validé en interne — [preuves et limites](docs/VALIDATION_NIVEAU_2.md). Pas de note officielle EMC. |
-| 3 — En faire un produit | Terminé et validé en interne : comptes communs, recherche et réservation par portion, espace conducteur, profils et avis. |
-| 4 — S’ouvrir au monde | Terminé et validé en interne : Nominatim, OSRM, suggestion facultative par distance et carte interactive |
-| 5 — Livrer | Terminé et validé en interne : démarrage Compose vérifié sur volumes neufs, initialisation, persistance et guide [INSTALL.md](INSTALL.md). |
+| 1 — Modéliser | Schéma MySQL, migrations, jeu de démonstration et back-office EasyAdmin sur `/admin`. |
+| 2 — Faire respecter les règles | Réservations par segment, concurrence, paiement simulé, annulations et avis. Voir les [preuves et limites](docs/VALIDATION_NIVEAU_2.md). |
+| 3 — En faire un produit | Compte commun conducteur/passager, recherche, réservation, tableaux de bord et profils publics. |
+| 4 — S’ouvrir au monde | Géocodage Nominatim, routage OSRM, suggestion de prix et carte Leaflet. Parcours métier maintenus en cas de panne réseau. |
+| 5 — Livrer | Déploiement Compose avec migrations et démonstration en option, persistance et [procédure d’installation](INSTALL.md). |
 
 ## Technologies
 
@@ -32,8 +27,7 @@ les parcours existants et le back-office indépendant.
   Git et dépôt GitHub public.
 - **Dans le socle :** Twig, composants Symfony Form, Validator et Security,
   Tailwind CSS v4, PHPUnit, Symfony BrowserKit, HttpClient, Leaflet et EasyAdmin ; authentifications publique et administrative séparées.
-- **Reportés :** Bootstrap et AssetMapper restent facultatifs ; le runtime fourni utilise
-  Docker Compose et GitHub Actions vérifie les régressions.
+- **Déploiement :** Docker Compose pour l’exécution locale et GitHub Actions pour la validation et la publication.
 
 ## Démarrage rapide avec Docker
 
@@ -48,10 +42,14 @@ sans comptes de démonstration, utiliser `bin/setup-docker` sans option
 dans une copie neuve. Voir [INSTALL.md](INSTALL.md) pour les identifiants
 locaux, ports, migrations, tests, sauvegarde, restauration et dépannage.
 
-Le [workflow GitHub Actions](.github/workflows/ci.yaml) vérifie PHP 8.2
-et MySQL sur un schéma isolé, puis construit le runtime et valide Compose.
-Il compile également le CSS Tailwind et vérifie son inclusion sans Node.js
-dans l’image finale. Il ne publie pas d’image. `compose.dev.yaml` reste indépendant.
+Alternative sans build : utiliser [l’image du registre Docker Hub](https://hub.docker.com/r/achraflaaguidi/regional-carpooling)
+avec [Compose de publication](INSTALL.md#démarrage-depuis-docker-hub-sans-build).
+Le [workflow GitHub Actions](.github/workflows/ci.yaml) exécute PHPUnit
+sur PHP 8.2 et MySQL, Gitleaks, Semgrep, les audits Composer/npm,
+la compilation du CSS et le scan Trivy. Après succès sur `master`, il
+publie `latest` et `sha-<commit>`. Préférer le digest pour verrouiller
+le contenu ; un tag peut être déplacé. Le SBOM CycloneDX est conservé
+30 jours dans Actions. `compose.dev.yaml` reste indépendant.
 
 ### Développement de l’interface
 
@@ -72,7 +70,7 @@ généré, non versionné et servi par Apache ou le serveur local. Les commandes
 Docker de démarrage ne nécessitent ni Node.js sur l’hôte ni CDN. Leaflet
 continue à charger son propre CSS local ; EasyAdmin ne charge pas le thème public.
 
-Voir la [trace UI et les captures de test](docs/ai/phase-095-ui-redesign.md).
+Voir la [trace de la refonte UI](docs/ai/phase-095-ui-redesign.md).
 
 ## Installation locale
 
@@ -355,7 +353,7 @@ et lisent les écritures committées depuis une autre connexion MySQL. Le groupe
 le compte et le schéma de test isolés. Voir les [règles métier](docs/REGLES_METIER.md)
 et la [frontière transactionnelle](docs/TRANSACTIONS.md).
 
-## Architecture et feuille de route
+## Architecture
 
 - `config/` : configuration Symfony, Doctrine et Migrations.
 - `src/Controller/`, `templates/`, `public/` : présentation HTML et point d'entrée HTTP.

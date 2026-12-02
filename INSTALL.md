@@ -59,6 +59,28 @@ administrateur avec la commande interactive masquée :
 docker compose exec app php bin/console app:admin:create administrateur@example.test
 ```
 
+## Démarrage depuis Docker Hub sans build
+
+Dans une copie neuve du dépôt :
+
+```bash
+bin/setup-docker --demo
+export COMPOSE_FILE=compose.yaml:compose.release.yaml
+export RELEASE_IMAGE=achraflaaguidi/regional-carpooling:latest
+docker compose pull
+docker compose up --no-build -d --wait
+curl -fsS http://localhost:8080/healthz
+```
+
+`app` et `init` utilisent la même image et ne compilent rien. Ce mode
+conserve les mêmes migrations, réseaux, ports et volumes. Pour figer
+les octets déployés, utiliser `achraflaaguidi/regional-carpooling@sha256:<digest>`
+comme `RELEASE_IMAGE`. Un tag `sha-<commit>` identifie la version
+publiée par la CI, mais le digest est l’identifiant immuable. L’image
+publiée a été vérifiée sur Linux amd64 ; aucune image ARM64 n’est annoncée.
+Pour mettre à jour, sauvegarder la base, changer le digest, puis tirer et
+recréer les services avec les mêmes fichiers privés.
+
 ## Configuration
 
 | Configuration | Emplacement et effet |
@@ -109,7 +131,11 @@ Le [workflow GitHub Actions](.github/workflows/ci.yaml) utilise PHP 8.2,
 un compte et un MySQL réservés aux tests, puis compile Tailwind et construit
 l’image runtime. Le CSS est servi localement par Apache ; ni Node.js ni npm
 ne sont inclus dans le runtime.
-Il ne publie pas d’image. Localement, la suite peut utiliser
+Il contrôle les dépendances, les secrets, les templates et l’image avec
+Composer Audit, npm Audit, Gitleaks, Semgrep et Trivy. Sur `master`
+uniquement, le succès de ces vérifications autorise la publication des tags
+`latest` et `sha-<commit>` ; l’artefact CycloneDX est conservé 30 jours.
+Il n’y a ni signature d’image ni attestation de provenance. Localement, la suite peut utiliser
 [`compose.dev.yaml`](README.md#base-mysql) (schéma et compte isolés,
 migrés et vides hors données générées par les tests) :
 

@@ -6,8 +6,8 @@ Plateforme de covoiturage régional au Maroc, sujet 3 du challenge EMC PFE.
 Consulter `README.md`, `docs/MODELE.md` et `docs/DECISIONS.md`, ainsi que les
 documents officiels s'ils sont disponibles. Lire le code et la documentation
 existants avant toute modification. Respecter la phase autorisée ; ne pas
-implémenter de fonctionnalité sans rapport. Le modèle et la base de données de
-phase 2 n'autorisent pas à anticiper le back-office ou les workflows.
+implémenter de fonctionnalité sans rapport. En audit final, limiter les
+changements aux défauts confirmés, aux tests de régression et à la documentation.
 
 ## Socle et conventions
 
