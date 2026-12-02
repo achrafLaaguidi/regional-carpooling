@@ -2,5 +2,5 @@
     <span class="feature-icon">{{ include('ui/_icon.html.twig', {name: icon|default('route')}, with_context = false) }}</span>
     <strong>{{ message }}</strong>
     {% if detail|default(null) %}<p>{{ detail }}</p>{% endif %}
-    {% if route|default(null) %}<a class="btn btn-secondary" href="{{ path(route, route_parameters|default({})) }}">{{ action }}</a>{% endif %}
+    {% if action_route|default(null) and action|default(null) %}<a class="btn btn-secondary" href="{{ path(action_route, action_route_parameters|default({})) }}">{{ action }}</a>{% endif %}
 </div>
