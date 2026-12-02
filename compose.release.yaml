@@ -1,0 +1,10 @@
+# Usage : docker compose -f compose.yaml -f compose.release.yaml up --wait
+x-release: &release
+    image: ${RELEASE_IMAGE:-achraflaaguidi/regional-carpooling:latest}
+    build: !reset null
+
+services:
+    app:
+        <<: *release
+    init:
+        <<: *release

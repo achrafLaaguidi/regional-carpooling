@@ -87,18 +87,28 @@ jobs:
                   docker run --rm --entrypoint sh regional-carpooling-ci -ec 'test -s public/styles/app.css && ! command -v node && ! command -v npm'
                   bin/setup-docker --demo
                   docker compose config --quiet
+                  docker compose -f compose.yaml -f compose.release.yaml config --quiet
             - name: Audit frontend dependencies
               run: npm audit --audit-level=high
 
             - name: Static analysis
               run: |
-                  docker run --rm -v "$PWD:/src:ro" semgrep/semgrep:1.120.0 semgrep scan --config p/php --config p/javascript --config p/security-audit --config /src/.semgrep/twig.yml --exclude-rule generic.html-templates.security.var-in-href.var-in-href --error --metrics=off /src
+                  docker run --rm -v "$PWD/.semgrep:/rules:ro" semgrep/semgrep:1.120.0 semgrep --test --config /rules/twig.yml /rules/twig.test.html.twig
+                  docker run --rm -v "$PWD:/src:ro" semgrep/semgrep:1.120.0 semgrep scan --exclude .semgrep/twig.test.html.twig --config p/php --config p/javascript --config p/security-audit --config /src/.semgrep/twig.yml --exclude-rule generic.html-templates.security.var-in-href.var-in-href --error --metrics=off /src
 
             - name: Scan runtime image
               run: |
                   docker save regional-carpooling-ci -o "$RUNNER_TEMP/runtime.tar"
                   docker run --rm -v "$RUNNER_TEMP:/scan" aquasec/trivy:0.69.3 image --input /scan/runtime.tar --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
                   docker run --rm -v "$RUNNER_TEMP:/scan" aquasec/trivy:0.69.3 image --input /scan/runtime.tar --format cyclonedx --output /scan/sbom.json
+
+            - name: Retain runtime SBOM
+              uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+              with:
+                  name: sbom-${{ github.sha }}
+                  path: ${{ runner.temp }}/sbom.json
+                  if-no-files-found: error
+                  retention-days: 30
 
             - name: Publish verified image
               if: github.event_name == 'push' && github.ref == 'refs/heads/master'
