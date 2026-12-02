@@ -1,0 +1,14 @@
+{
+  "name": "regional-carpooling-ui",
+  "private": true,
+  "scripts": {
+    "build": "tailwindcss -i assets/styles/public.css -o public/styles/app.css --minify",
+    "watch": "tailwindcss -i assets/styles/public.css -o public/styles/app.css --watch",
+    "check:css": "node assets/check-css.mjs"
+  },
+  "engines": { "node": ">=20" },
+  "devDependencies": {
+    "@tailwindcss/cli": "4.3.5",
+    "tailwindcss": "4.3.5"
+  }
+}

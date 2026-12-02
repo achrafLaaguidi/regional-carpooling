@@ -10,6 +10,15 @@ RUN sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.l
 
 FROM composer:2.11.3@sha256:5b2137f112f939a92788ceb5e55f54859d9dbf467a44037cf7760bdda949f365 AS composer-bin
 
+FROM node:24.16.0-bookworm-slim@sha256:2c87ef9bd3c6a3bd4b472b4bec2ce9d16354b0c574f736c476489d09f560a203 AS frontend
+WORKDIR /assets-build
+COPY package.json package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm npm ci --ignore-scripts --no-fund --no-audit
+COPY assets assets
+COPY templates templates
+COPY public/styles public/styles
+RUN npm run build && npm run check:css && node --test assets/navigation.test.mjs
+
 FROM php-base AS build
 WORKDIR /app
 ENV APP_ENV=prod APP_DEBUG=0 COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_CACHE_DIR=/tmp/composer-cache
@@ -21,6 +30,7 @@ COPY bin/console bin/console
 COPY config config
 COPY migrations migrations
 COPY public public
+COPY --from=frontend /assets-build/public/styles/app.css public/styles/app.css
 COPY src src
 COPY templates templates
 COPY translations translations
@@ -39,6 +49,7 @@ COPY bin bin
 COPY config config
 COPY migrations migrations
 COPY public public
+COPY --from=frontend /assets-build/public/styles/app.css public/styles/app.css
 COPY src src
 COPY templates templates
 COPY translations translations

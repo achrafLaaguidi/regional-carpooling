@@ -55,6 +55,8 @@ final class PublicProductTest extends AdminWebTestCase
         $this->search('agadir', 'agadir', '2026-01-04');
         self::assertResponseStatusCodeSame(422);
         self::assertSelectorTextContains('main', 'deux villes différentes');
+        self::assertSelectorExists('select#trip_search_destination[aria-invalid="true"][aria-describedby~="trip_search_destination_error1"]');
+        self::assertSelectorTextContains('#trip_search_destination_error1', 'deux villes différentes');
     }
 
     public function testSearchPaginationDoesNotRepeatTrips(): void
@@ -213,6 +215,11 @@ final class PublicProductTest extends AdminWebTestCase
         self::assertSelectorTextContains('article', '<em>Très ponctuel</em>');
         self::assertSelectorNotExists('article em');
         self::assertSelectorTextNotContains('main', 'member@example.test');
+        $this->serviceTrip($this->memberId, $vehicle, ['rabat', 'agadir', 'marrakech'],
+            self::local('2026-12-16T08:00'), self::local('2026-12-16T09:00'), self::local('2026-12-16T09:15'), self::local('2026-12-16T10:00'));
+        $this->search('rabat', 'agadir', '2026-12-16');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('article', '5,0/5 · 1 avis');
     }
 
     public function testPassengerCancellationAtIntermediateStopUsesServerRefund(): void

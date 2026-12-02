@@ -1,17 +1,33 @@
 {% extends 'public.html.twig' %}
+{% block title %}Profil membre — Covoiturage régional{% endblock %}
 {% block content %}
-    <h1>{{ displayName }}</h1>
-    <h2>Notes et avis reçus</h2>
-    {% if summary.count %}
-        <p>Note moyenne : <strong>{{ summary.average|number_format(1, ',', ' ') }}/5</strong> · {{ summary.count }} avis.</p>
-        {% for review in reviews %}
-            <article class="card">
-                <h3>{{ review.rating }}/5 · <a href="{{ path('app_member_show', {id: review.author_id}) }}">{{ review.first_name }} {{ review.last_name }}</a></h3>
-                <p>{{ review.created_at|date('d/m/Y', 'Africa/Casablanca') }}</p>
-                {% if review.comment %}<p>{{ review.comment }}</p>{% endif %}
-            </article>
-        {% endfor %}
-        {% if page > 1 %}<a href="{{ path('app_member_show', {id: id, page: page - 1}) }}">Page précédente</a>{% endif %}
-        {% if next %}<a href="{{ path('app_member_show', {id: id, page: page + 1}) }}">Page suivante</a>{% endif %}
-    {% else %}<p>Aucun avis reçu pour le moment.</p>{% endif %}
+    <header class="page-head">
+        <p class="eyebrow">Profil public</p>
+        <h1>{{ displayName }}</h1>
+    </header>
+    <section class="stack" aria-labelledby="reviews-title">
+        <h2 id="reviews-title">Notes et avis reçus</h2>
+        {% if summary.count %}
+            <div class="card flex flex-wrap items-center gap-4">
+                <span class="feature-icon">{{ include('ui/_icon.html.twig', {name:'star'}, with_context = false) }}</span>
+                <p>Note moyenne : <strong>{{ summary.average|number_format(1, ',', ' ') }}/5</strong> · {{ summary.count }} avis.</p>
+            </div>
+            {% for review in reviews %}
+                <article class="card stack">
+                    <div class="section-top">
+                        <h3><a href="{{ path('app_member_show', {id: review.author_id}) }}">{{ review.first_name }} {{ review.last_name }}</a></h3>
+                        <span class="badge">Note : {{ review.rating }}/5</span>
+                    </div>
+                    <time class="time" datetime="{{ review.created_at|date('c', 'Africa/Casablanca') }}">{{ review.created_at|date('d/m/Y', 'Africa/Casablanca') }}</time>
+                    {% if review.comment %}<p class="whitespace-pre-line">{{ review.comment }}</p>{% endif %}
+                </article>
+            {% endfor %}
+            {{ include('ui/_pagination.html.twig', {
+                previous: page > 1 ? path('app_member_show', {id: id, page: page - 1}) : null,
+                following: next ? path('app_member_show', {id: id, page: page + 1}) : null
+            }, with_context = false) }}
+        {% else %}
+            {{ include('ui/_empty.html.twig', {message: 'Aucun avis reçu pour le moment.', icon: 'star'}) }}
+        {% endif %}
+    </section>
 {% endblock %}

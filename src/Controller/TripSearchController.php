@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Form\TripSearchType;
+use App\Repository\ReviewReadRepository;
 use App\Service\TripSearch;
 use DateTimeImmutable;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -15,7 +16,7 @@ use Symfony\Component\Routing\Attribute\Route;
 final class TripSearchController extends AbstractController
 {
     #[Route('/trajets', name: 'app_trip_search', methods: ['GET'])]
-    public function __invoke(Request $request, TripSearch $search): Response
+    public function __invoke(Request $request, TripSearch $search, ReviewReadRepository $reviews): Response
     {
         $form = $this->createForm(TripSearchType::class, options: ['action' => $this->generateUrl('app_trip_search')])->handleRequest($request);
         $results = null;
@@ -35,6 +36,10 @@ final class TripSearchController extends AbstractController
             }
         }
 
-        return $this->render('trip/search.html.twig', ['form' => $form, 'results' => $results, 'quantity' => $seats]);
+        $drivers = array_map(static fn (array $item): int => $item['trip']->getDriver()->getId(), $results['items'] ?? []);
+
+        return $this->render('trip/search.html.twig', [
+            'form' => $form, 'results' => $results, 'quantity' => $seats, 'ratings' => $reviews->summaries($drivers),
+        ]);
     }
 }

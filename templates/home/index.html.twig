@@ -1,11 +1,41 @@
 {% extends 'public.html.twig' %}
 
 {% block content %}
-    <h1>Plateforme de covoiturage régional</h1>
-    <p>Un projet pour mettre en relation conducteurs et passagers entre les villes du Maroc.</p>
-    <p>Un même compte permet de voyager comme conducteur ou passager.</p>
-    <section class="panel">
-        <h2>Trouver un trajet</h2>
-        {{ include('trip/_search_form.html.twig') }}
+<div class="stack-lg">
+    <div class="hero-shell">
+        <section class="hero">
+            <div class="stack">
+                <p class="eyebrow">Vos déplacements au Maroc</p>
+                <h1>Plateforme de covoiturage régional</h1>
+                <p class="subhead">Trouvez une place entre les villes du Maroc et partagez seulement la partie du trajet qui vous intéresse.</p>
+                <div class="actions">
+                    <a class="btn bg-white! text-brand-dark! border-white!" href="#recherche">Trouver un trajet {{ include('ui/_icon.html.twig', {name:'arrow'}, with_context = false) }}</a>
+                    <a class="font-semibold text-white!" href="{{ path(app.user ? 'app_driver' : 'app_register') }}">{{ app.user ? 'Proposer un trajet' : 'Créer un compte' }}</a>
+                </div>
+            </div>
+            {{ include('home/_illustration.html.twig') }}
+        </section>
+        <section class="card search-card" id="recherche" aria-labelledby="home-search-title">
+            <h2 id="home-search-title">Rechercher un trajet</h2>
+            {{ include('trip/_search_form.html.twig') }}
+        </section>
+    </div>
+    <section class="stack">
+        <p class="eyebrow">Comment ça marche ?</p>
+        <h2>Le covoiturage, à votre rythme</h2>
+        <div class="feature-grid">
+            {% for feature in [
+                {icon: 'route', title: 'Choisissez vos étapes', description: 'Sélectionnez votre ville de départ et votre destination, même si elles ne sont pas aux extrémités du trajet.'},
+                {icon: 'shield', title: 'Consultez le prix avant de réserver', description: 'Vérifiez les places et le prix de votre portion. Les paiements sont simulés : aucun débit réel.'},
+                {icon: 'users', title: 'Un seul compte', description: 'Voyagez comme passager ou proposez vos propres trajets depuis votre espace conducteur.'}
+            ] %}
+                <article class="card">
+                    <span class="feature-icon">{{ include('ui/_icon.html.twig', {name: feature.icon}, with_context = false) }}</span>
+                    <h3>{{ feature.title }}</h3>
+                    <p class="muted">{{ feature.description }}</p>
+                </article>
+            {% endfor %}
+        </div>
     </section>
+</div>
 {% endblock %}

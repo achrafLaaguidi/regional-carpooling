@@ -1,6 +1,8 @@
 {% extends 'base.html.twig' %}
 {% block title %}Connexion — Covoiturage Régional{% endblock %}
+{% block stylesheets %}<link rel="stylesheet" href="{{ asset('styles/admin.css') }}">{% endblock %}
 {% block body %}
+<div class="admin-standalone">
     <main>
         <h1>Covoiturage Régional — Administration</h1>
         {% if failed %}<p role="alert">Connexion impossible. Vérifiez vos identifiants ou réessayez plus tard.</p>{% endif %}
@@ -14,4 +16,5 @@
         </form>
         <p><a href="{{ path('app_home') }}">Retour à l’accueil</a></p>
     </main>
+</div>
 {% endblock %}

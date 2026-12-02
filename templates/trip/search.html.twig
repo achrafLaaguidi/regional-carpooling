@@ -1,25 +1,51 @@
 {% extends 'public.html.twig' %}
+{% import 'trip/_labels.html.twig' as label %}
 {% block title %}Rechercher un trajet — Covoiturage régional{% endblock %}
 {% block content %}
-    <h1>Rechercher un trajet</h1>
-    <section class="panel">{{ include('trip/_search_form.html.twig') }}</section>
-    {% if results is not null %}
-        <h2>Trajets disponibles</h2>
-        {% for item in results.items %}
-            {% set boarding = item.portion.boarding %}
-            {% set alighting = item.portion.alighting %}
-            <article class="card">
-                <h3><a href="{{ path('app_trip_show', {id: item.trip.id, from: boarding.id, to: alighting.id, quantity: quantity}) }}">{{ boarding.city.name }} → {{ alighting.city.name }}</a></h3>
-                <p>{{ boarding.scheduledDepartureAt|date('d/m/Y H:i', 'Africa/Casablanca') }} → {{ alighting.scheduledArrivalAt|date('d/m/Y H:i', 'Africa/Casablanca') }} (heure du Maroc)</p>
-                <p>Conducteur : {{ item.trip.driver }} · Véhicule : {{ item.trip.vehicle.brand }} {{ item.trip.vehicle.model }}</p>
-                <p>{{ item.trip.stops|map(stop => stop.city.name)|join(' → ') }}</p>
-                <p>{{ item.available }} place(s) · {{ (item.price.totalPriceCents / 100)|number_format(2, ',', ' ') }} MAD pour {{ quantity }} place(s)</p>
-            </article>
+    <header class="page-head">
+        <p class="eyebrow">Trajets partagés</p>
+        <h1>Rechercher un trajet</h1>
+        <p class="subhead">Choisissez vos villes et la date à laquelle vous souhaitez embarquer.</p>
+    </header>
+    <div class="stack-lg">
+        <section class="card search-card" aria-label="Critères de recherche">{{ include('trip/_search_form.html.twig') }}</section>
+        {% if results is not null %}
+            <section class="stack" aria-labelledby="results-title">
+                <div class="section-top"><h2 id="results-title">Trajets disponibles</h2><span class="muted text-sm">Horaires : heure du Maroc</span></div>
+                {% for item in results.items %}
+                    {% set boarding = item.portion.boarding %}
+                    {% set alighting = item.portion.alighting %}
+                    {% set rating = ratings[item.trip.driver.id]|default(null) %}
+                    {% set url = path('app_trip_show', {id: item.trip.id, from: boarding.id, to: alighting.id, quantity: quantity}) %}
+                    <article class="card result-card">
+                        <div class="stack">
+                            <h3><a class="no-prose-link" href="{{ url }}">{{ boarding.city.name }} → {{ alighting.city.name }}</a></h3>
+                            <ol class="timeline" aria-label="Horaires de la portion">
+                                <li><strong>{{ boarding.city.name }}</strong><time class="time" datetime="{{ boarding.scheduledDepartureAt|date('c', 'Africa/Casablanca') }}">Départ · {{ boarding.scheduledDepartureAt|date('d/m/Y H:i', 'Africa/Casablanca') }}</time></li>
+                                <li><strong>{{ alighting.city.name }}</strong><time class="time" datetime="{{ alighting.scheduledArrivalAt|date('c', 'Africa/Casablanca') }}">Arrivée · {{ alighting.scheduledArrivalAt|date('d/m/Y H:i', 'Africa/Casablanca') }}</time></li>
+                            </ol>
+                            <div class="result-meta">
+                                <span>Conducteur : {{ item.trip.driver }}</span>
+                                <span>{{ include('ui/_icon.html.twig', {name:'star'}, with_context = false) }} {% if rating %}{{ rating.average|number_format(1, ',', ' ') }}/5 · {{ rating.count }} avis{% else %}Aucun avis{% endif %}</span>
+                                <span>{{ include('ui/_icon.html.twig', {name:'car'}, with_context = false) }} {{ item.trip.vehicle.brand }} {{ item.trip.vehicle.model }}</span>
+                            </div>
+                            <p class="text-sm text-muted">Trajet complet : {{ item.trip.stops|map(stop => stop.city.name)|join(' → ') }}</p>
+                        </div>
+                        <aside class="stack result-side" aria-label="Places et tarif">
+                            <span class="badge">{{ item.available }} place(s) disponible(s)</span>
+                            <div><p class="result-price">{{ label.money(item.price.totalPriceCents) }}</p><p class="text-sm text-muted">Pour {{ quantity }} place(s)</p></div>
+                            <a class="btn btn-secondary" href="{{ url }}" aria-label="Voir le trajet de {{ boarding.city.name }} à {{ alighting.city.name }}">Voir le trajet {{ include('ui/_icon.html.twig', {name:'arrow'}, with_context = false) }}</a>
+                        </aside>
+                    </article>
+                {% else %}
+                    {{ include('ui/_empty.html.twig', {message: 'Aucun trajet ne correspond à cette recherche.', detail: 'Essayez une autre date, une autre ville ou un nombre de places différent.'}) }}
+                {% endfor %}
+                {% if results.next %}
+                    {{ include('ui/_pagination.html.twig', {following: path('app_trip_search', {trip_search: app.request.query.all('trip_search'), after: results.next[0], afterId: results.next[1]})}, with_context = false) }}
+                {% endif %}
+            </section>
         {% else %}
-            <p>Aucun trajet ne correspond à cette recherche.</p>
-        {% endfor %}
-        {% if results.next %}
-            <a rel="next" href="{{ path('app_trip_search', {trip_search: app.request.query.all('trip_search'), after: results.next[0], afterId: results.next[1]}) }}">Page suivante</a>
+            {{ include('ui/_empty.html.twig', {message: 'Prêt à chercher ?', detail: 'Renseignez les critères ci-dessus pour voir les trajets et les places disponibles.'}) }}
         {% endif %}
-    {% endif %}
+    </div>
 {% endblock %}

@@ -1,6 +1,10 @@
 # Build inputs only; no Git metadata, raw traces, local envs, secrets or generated output.
 **
 !Dockerfile
+!package.json
+!package-lock.json
+!assets/
+!assets/**
 !.dockerignore
 !.env
 !.env.prod
@@ -35,3 +39,4 @@ config/secrets
 **/*.p12
 **/auth.json
 public/bundles
+public/styles/app.css

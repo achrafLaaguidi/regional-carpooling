@@ -1,8 +1,11 @@
-<ol>
+<ol class="timeline">
 {% for stop in trip.stops %}
-    <li><strong>{{ stop.city.name }}</strong>
-        {% if stop.scheduledArrivalAt %} · Arrivée {{ stop.scheduledArrivalAt|date('d/m/Y H:i', 'Africa/Casablanca') }}{% endif %}
-        {% if stop.scheduledDepartureAt %} · Départ {{ stop.scheduledDepartureAt|date('d/m/Y H:i', 'Africa/Casablanca') }}{% endif %}
+    <li>
+        <strong>{{ stop.city.name }}</strong>
+        <div class="time flex flex-wrap gap-x-4 gap-y-1">
+            {% if stop.scheduledArrivalAt %}<span>Arrivée <time datetime="{{ stop.scheduledArrivalAt|date('c', 'Africa/Casablanca') }}">{{ stop.scheduledArrivalAt|date('d/m/Y H:i', 'Africa/Casablanca') }}</time></span>{% endif %}
+            {% if stop.scheduledDepartureAt %}<span>Départ <time datetime="{{ stop.scheduledDepartureAt|date('c', 'Africa/Casablanca') }}">{{ stop.scheduledDepartureAt|date('d/m/Y H:i', 'Africa/Casablanca') }}</time></span>{% endif %}
+        </div>
     </li>
 {% else %}
     <li>Aucune étape.</li>

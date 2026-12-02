@@ -1,6 +1,8 @@
 {% extends 'base.html.twig' %}
 {% block title %}{{ title }} — Administration{% endblock %}
+{% block stylesheets %}<link rel="stylesheet" href="{{ asset('styles/admin.css') }}">{% endblock %}
 {% block body %}
+<div class="admin-standalone">
     <main>
         <p><a href="{{ path('admin_dashboard') }}">Administration</a> · <a href="{{ path(list_route) }}">Retour à la liste</a></p>
         <h1>{{ title }}</h1>
@@ -10,4 +12,5 @@
             <button type="submit">{{ submit }}</button>
         {{ form_end(form) }}
     </main>
+</div>
 {% endblock %}
